@@ -211,6 +211,7 @@ h3{font-size:19px;margin:22px 0 8px}
 </div></main>
 <script src="questions.js"></script>
 <script src="lessons.js"></script>
+<script src="lessons-tr.js"></script>
 <script src="exercises.js"></script>
 <script src="materials.js"></script>
 <script>
@@ -255,7 +256,7 @@ $("authForm").onsubmit=async e=>{e.preventDefault();const em=$("email").value.tr
   finally{$("authBtn").disabled=false}};
 $("forgot").onclick=async()=>{const em=$("email").value.trim();if(!em){$("authMsg").textContent="Write your email above first.";return}const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.href.split("#")[0]});$("authMsg").className=error?"msg":"msg good";$("authMsg").textContent=error?error.message:"We sent you an email to reset your password."};
 
-function topbar(){const w=$("who");w.innerHTML="";if(!me)return;const n=document.createElement("span");n.textContent=(profile?.full_name||me.email)+" · ";const b=document.createElement("button");b.className="link";b.textContent=profile?.role==="teacher"?"Çıkış":"Sign out";b.onclick=async()=>{await sb.auth.signOut()};w.append(n,b)}
+function topbar(){const w=$("who");w.innerHTML="";if(!me)return;const n=document.createElement("span");n.textContent=(profile?.full_name||me.email)+" · ";const b=document.createElement("button");b.className="link";b.textContent=profile?.role==="teacher"||uiLang==="tr"?"Çıkış":"Sign out";b.onclick=async()=>{await sb.auth.signOut()};w.append(n,b)}
 
 // Supabase calls must not be awaited inside the auth callback (it deadlocks), so the work is deferred.
 sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>onAuth(ev,session),0)});
@@ -274,15 +275,15 @@ async function onAuth(ev,session){
 async function loadHome(){
   $("hello").textContent="Hello, "+((profile.full_name||"").split(" ")[0]||"there")+"!";
   const {data,error}=await sb.from("placement_results").select("*").eq("user_id",me.id).order("created_at",{ascending:false}).limit(1);
-  const last=data&&data[0];let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY()))}catch(e){}
+  const last=data&&data[0];uiLang=pickLang(last?last.level:null);topbar();$("hello").textContent=tx("hello")+", "+((profile.full_name||"").split(" ")[0]||"there")+"!";let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY()))}catch(e){}
   const b=$("homeBody");
   if(error){b.innerHTML='<p class="msg">Could not load your data. Please refresh the page.</p>';show("home");return}
   if(last){
-    b.innerHTML=`<div class="card"><p class="mute small">Placement test · ${esc(fmtDate(last.created_at))}</p><div class="big">${esc(lvName(last.level))}</div><p>${esc(DESC[last.level]||"")}</p><button class="btn ghost" id="seeRes">See my result</button></div><div id="studyArea"></div>`;
+    b.innerHTML=langSwitch()+`<div class="card"><p class="mute small">${tx("test")} · ${esc(uiLang==="tr"?fmtDate(last.created_at):new Date(last.created_at).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"}))}</p><div class="big">${esc(lvName(last.level))}</div><p>${esc((uiLang==="tr"?DESC_TR:DESC)[last.level]||"")}</p><button class="btn ghost" id="seeRes">${tx("seeRes")}</button></div><div id="studyArea"></div>`;
     $("seeRes").onclick=()=>showResult(last,false);
   }else{
     const resume=saved&&saved.ans&&saved.ans.length===Q.length&&saved.ans.some(a=>a!==null);
-    b.innerHTML=`<p>Your first step is the placement test. The questions start easy and get harder. If you really don't know an answer, choose "I don't know" instead of guessing.</p><div class="facts"><div><b>30</b>grammar and vocabulary questions</div><div><b>8</b>reading questions, 2 texts</div><div><b>~30 min</b>no time limit</div></div><div class="nav"><button class="btn" id="startT">${resume?"Continue the test":"Start the test"}</button>${resume?'<button class="btn ghost" id="restartT">Start again</button>':""}</div><p class="note">Your answers are saved as you go, so you can close the page and come back later.</p><div id="studyArea"></div>`;
+    b.innerHTML=`<p>Your first step is the placement test. The questions start easy and get harder. If you really don't know an answer, choose "I don't know" instead of guessing.</p><div class="facts"><div><b>30</b>grammar and vocabulary questions</div><div><b>8</b>reading questions, 2 texts</div><div><b>~30 min</b>no time limit</div></div><div class="nav"><button class="btn" id="startT">${resume?"Continue the test":"Start the test"}</button>${resume?'<button class="btn ghost" id="restartT">Start again</button>':""}</div><p class="note">Your answers are saved as you go, so you can close the page and come back later.</p>${langSwitch()}<div id="studyArea"></div>`;
     $("startT").onclick=()=>{st=resume?saved:{ans:Array(Q.length).fill(null),i:0,t0:Date.now()};save();show("test");render()};
     if(resume)$("restartT").onclick=()=>{st={ans:Array(Q.length).fill(null),i:0,t0:Date.now()};save();show("test");render()};
   }
@@ -318,41 +319,70 @@ const readSp=()=>({lesson_format:$("spF").value,lessons_per_week:+$("spN").value
 
 /* ---------- student: lessons and exercises ---------- */
 let myAsg=[];
+/* student page language: Turkish or English, chosen by the student (default by level) */
+let uiLang="en";
+const langKey=()=>"ui-lang-"+(me?me.id:"x");
+function pickLang(lv){try{const v=localStorage.getItem(langKey());if(v==="tr"||v==="en")return v}catch(e){}return !lv||["A0","A1","A2"].includes(lv)?"tr":"en"}
+const DESC_TR={"A0":"Başlangıç (A1 altı). En başındasın; A1 programıyla başlayacaksın.","A1":"Başlangıç. Kendini tanıtabilir, çok basit cümleler kurabilirsin. Sonraki adım: A2.","A2":"Temel. Günlük konularda kısa ve basit cümlelerle konuşabilirsin. Sonraki adım: B1.","B1":"Orta. Bildiğin konularda kendini ifade edebilir, açık metinleri anlayabilirsin. Sonraki adım: B2.","B2":"Orta üstü. Karmaşık metinlerin ana fikrini anlar, akıcı iletişim kurarsın. Sonraki adım: C1.","C1":"İleri. Uzun ve zor metinleri anlar, İngilizceyi esnek kullanırsın. Sonraki adım: ileri C1/C2 çalışması."};
+const TX={
+ en:{hello:"Hello",test:"Placement test",seeRes:"See my result",ex:"My exercises",noEx:"No exercises yet. Your teacher will add them here.",
+  todo:(m,w)=>`About ${m} minutes to do`+(w?` · you planned ${w} minutes a week`:""),min:"min",by:"by",start:"Start",finished:"Finished",sent:"sent",review:"Review",
+  les:"My lessons",lvl:"Level",perWeek:(m,n)=>`${m} minutes, ${n}× a week`,next:"Next lesson",before:"Before the lesson",allDone:l=>`You have finished all the ${l} lessons. Great work! Your teacher will plan the next step with you.`,past:"Past lessons",
+  time:"My study time",timeHas:"Your teacher uses this to plan your lessons and homework.",timeNo:"Please tell your teacher how much time you have. Your plan will fit your week.",save:"Save",saved:"Saved. Thank you!",noSave:"Could not save: ",loadErr:"Could not load your lessons. Please refresh the page.",
+  langHint:"Page language",
+  exMeta:(lv,sk,m)=>`${lv} · ${sk} · about ${m} minutes`,teacherNote:"Note from your teacher: ",words:"words",aim:"aim for at least",sendT:"Send to my teacher",check:"Check my answers",
+  got:(a,b)=>`You got ${a} out of ${b}. Green shows the right answer.`,sentT:"Sent to your teacher. Your teacher will read it before your next lesson.",back:"Back to my page",writeFirst:"Please write your text first.",
+  empty:n=>`${n} question${n>1?"s are":" is"} empty. Press again to check anyway.`,saveErr:"Could not save. Check your connection and try again."},
+ tr:{hello:"Merhaba",test:"Seviye sınavı",seeRes:"Sonucumu gör",ex:"Alıştırmalarım",noEx:"Henüz alıştırma yok. Öğretmenin buraya ekleyecek.",
+  todo:(m,w)=>`Yaklaşık ${m} dakikalık alıştırma var`+(w?` · haftalık planın ${w} dakika`:""),min:"dk",by:"son gün",start:"Başla",finished:"Bitenler",sent:"gönderildi",review:"İncele",
+  les:"Derslerim",lvl:"Seviye",perWeek:(m,n)=>`${m} dakika, haftada ${n} ders`,next:"Sıradaki ders",before:"Dersten önce",allDone:l=>`${l} seviyesindeki tüm dersleri bitirdin. Harika! Öğretmenin bir sonraki adımı seninle planlayacak.`,past:"Geçmiş dersler",
+  time:"Çalışma zamanım",timeHas:"Öğretmenin derslerini ve ödevlerini buna göre planlar.",timeNo:"Lütfen ne kadar vaktin olduğunu yaz. Planın haftana göre hazırlanacak.",save:"Kaydet",saved:"Kaydedildi. Teşekkürler!",noSave:"Kaydedilemedi: ",loadErr:"Derslerin yüklenemedi. Lütfen sayfayı yenile.",
+  langHint:"Sayfa dili",
+  exMeta:(lv,sk,m)=>`${lv} · ${sk} · yaklaşık ${m} dakika`,teacherNote:"Öğretmeninden not: ",words:"kelime",aim:"en az",sendT:"Öğretmenime gönder",check:"Cevaplarımı kontrol et",
+  got:(a,b)=>`${b} sorudan ${a} doğru. Yeşil olanlar doğru cevap.`,sentT:"Öğretmenine gönderildi. Bir sonraki dersten önce okuyacak.",back:"Sayfama dön",writeFirst:"Önce metnini yaz.",
+  empty:n=>`${n} soru boş. Yine de kontrol etmek için tekrar bas.`,saveErr:"Kaydedilemedi. Bağlantını kontrol edip tekrar dene."}};
+const tx=(k,...a)=>{const v=TX[uiLang][k];return typeof v==="function"?v(...a):v};
+const SKN_TR={G:"Dilbilgisi",V:"Kelime",R:"Okuma",W:"Yazma"};
+const skn=k=>(uiLang==="tr"?SKN_TR:SKN)[k];
+const fmtUi=d=>new Date(d).toLocaleDateString(uiLang==="tr"?"tr-TR":"en-GB",{day:"numeric",month:"short"});
+const lessonText=l=>uiLang==="tr"&&LESSONS_TR[l.id]?LESSONS_TR[l.id]:l;
 async function renderStudy(last){
   const box=$("studyArea");if(!box)return;
   const [sp,as,lg]=await Promise.all([sb.from("study_profiles").select("*").eq("student_id",me.id).maybeSingle(),sb.from("assignments").select("*").eq("student_id",me.id).order("created_at",{ascending:false}),sb.from("lesson_log").select("*").eq("student_id",me.id).order("held_on",{ascending:false})]);
-  if(sp.error||as.error||lg.error){box.innerHTML='<p class="msg">Could not load your lessons. Please refresh the page.</p>';return}
-  myAsg=as.data;const logs=lg.data,s=sp.data,v={...SPDEF,...(s||{})};
+  if(sp.error||as.error||lg.error){box.innerHTML=`<p class="msg">${tx("loadErr")}</p>`;return}
+  myAsg=as.data;const logs=lg.data,s=sp.data,v={...SPDEF,...(s||{})},tr=uiLang==="tr";
   const todo=myAsg.filter(a=>a.status==="assigned"&&exById(a.exercise_id)),done=myAsg.filter(a=>a.status==="done"&&exById(a.exercise_id));
   let h="";
-  // exercises
-  h+=`<div class="card"><h2>My exercises</h2>`;
-  if(!todo.length&&!done.length)h+=`<p class="mute">No exercises yet. Your teacher will add them here.</p>`;
-  if(todo.length){const pm=pendingMin(myAsg);h+=`<p class="mute small">About ${pm} minutes to do${v.study_minutes_week?` · you planned ${v.study_minutes_week} minutes a week`:""}</p>`+todo.map(a=>{const e=exById(a.exercise_id);return `<div class="rec"><div><b>${esc(e.title)}</b><br><span class="pill">${e.level} · ${SKN[e.skill]}</span><span class="pill">~${e.minutes} min</span>${a.due_on?`<span class="pill r">by ${esc(fmtEn(a.due_on))}</span>`:""}${a.note?`<br><span class="small">${esc(a.note)}</span>`:""}</div><button class="btn sm" data-ex="${a.id}">Start</button></div>`}).join("")}
-  if(done.length)h+=`<details><summary>Finished (${done.length})</summary>`+done.map(a=>{const e=exById(a.exercise_id);return `<div class="rec"><div>${esc(e.title)} <span class="pill g">${a.max_score?a.score+"/"+a.max_score:"sent"}</span></div><button class="btn sm ghost" data-ex="${a.id}">Review</button></div>`}).join("")+`</details>`;
+  // exercises (exercise content stays in English)
+  h+=`<div class="card"><h2>${tx("ex")}</h2>`;
+  if(!todo.length&&!done.length)h+=`<p class="mute">${tx("noEx")}</p>`;
+  if(todo.length){const pm=pendingMin(myAsg);h+=`<p class="mute small">${tx("todo",pm,v.study_minutes_week)}</p>`+todo.map(a=>{const e=exById(a.exercise_id);return `<div class="rec"><div><b>${esc(e.title)}</b><br><span class="pill">${e.level} · ${skn(e.skill)}</span><span class="pill">~${e.minutes} ${tx("min")}</span>${a.due_on?`<span class="pill r">${tx("by")} ${esc(fmtUi(a.due_on))}</span>`:""}${a.note?`<br><span class="small">${esc(a.note)}</span>`:""}</div><button class="btn sm" data-ex="${a.id}">${tx("start")}</button></div>`}).join("")}
+  if(done.length)h+=`<details><summary>${tx("finished")} (${done.length})</summary>`+done.map(a=>{const e=exById(a.exercise_id);return `<div class="rec"><div>${esc(e.title)} <span class="pill g">${a.max_score?a.score+"/"+a.max_score:tx("sent")}</span></div><button class="btn sm ghost" data-ex="${a.id}">${tx("review")}</button></div>`}).join("")+`</details>`;
   h+=`</div>`;
   // lessons
   const pl=planLevelOf(s,last),nx=nextLesson(pl,logs);
-  h+=`<div class="card"><h2>My lessons</h2><p class="mute small">Level ${pl} · ${FMT[v.lesson_format]} · ${v.lesson_minutes} minutes, ${v.lessons_per_week}× a week</p>`;
-  if(nx)h+=`<p class="sec">Next lesson</p><p><b>${esc(nx.title)}</b><br>${esc(nx.cando)}</p><p class="small"><b>Before the lesson:</b> ${esc(nx.prep)}</p>`;
-  else h+=`<p>You have finished all the ${pl} lessons. Great work! Your teacher will plan the next step with you.</p>`;
-  if(logs.length)h+=`<details><summary>Past lessons (${logs.length})</summary>`+logs.map(g=>{const l=lessonById(g.lesson_id);return `<p><b>${esc(fmtEn(g.held_on))} · ${esc(l?l.title:g.lesson_id)}</b>${g.summary?`<br><span class="small">${esc(g.summary)}</span>`:""}</p>`}).join("")+`</details>`;
+  h+=`<div class="card"><h2>${tx("les")}</h2><p class="mute small">${tx("lvl")} ${pl} · ${tr?FMTTR[v.lesson_format]:FMT[v.lesson_format]} · ${tx("perWeek",v.lesson_minutes,v.lessons_per_week)}</p>`;
+  if(nx){const t=lessonText(nx);h+=`<p class="sec">${tx("next")}</p><p><b>${esc(t.title)}</b><br>${esc(t.cando)}</p><p class="small"><b>${tx("before")}:</b> ${esc(t.prep)}</p>`}
+  else h+=`<p>${tx("allDone",pl)}</p>`;
+  if(logs.length)h+=`<details><summary>${tx("past")} (${logs.length})</summary>`+logs.map(g=>{const l=lessonById(g.lesson_id);return `<p><b>${esc(fmtUi(g.held_on))} · ${esc(l?lessonText(l).title:g.lesson_id)}</b>${g.summary?`<br><span class="small">${esc(g.summary)}</span>`:""}</p>`}).join("")+`</details>`;
   h+=`</div>`;
   // time
-  h+=`<div class="card"><h2>My study time</h2><p class="mute small">${s?"Your teacher uses this to plan your lessons and homework.":"Please tell your teacher how much time you have. Your plan will fit your week."}</p>${spForm(s,false)}<button class="btn" id="spSave">Save</button><p class="msg" id="spMsg" role="status"></p></div>`;
+  h+=`<div class="card"><h2>${tx("time")}</h2><p class="mute small">${s?tx("timeHas"):tx("timeNo")}</p>${spForm(s,tr)}<button class="btn" id="spSave">${tx("save")}</button><p class="msg" id="spMsg" role="status"></p></div>`;
   box.innerHTML=h;
   $("spSave").onclick=async()=>{const m=$("spMsg");m.className="msg";$("spSave").disabled=true;
     const {error}=await sb.from("study_profiles").upsert({student_id:me.id,...readSp()},{onConflict:"student_id"});
-    $("spSave").disabled=false;if(error){m.textContent="Could not save: "+error.message;return}m.className="msg good";m.textContent="Saved. Thank you!"};
+    $("spSave").disabled=false;if(error){m.textContent=tx("noSave")+error.message;return}m.className="msg good";m.textContent=tx("saved")};
   box.onclick=e=>{const b=e.target.closest("[data-ex]");if(!b)return;const a=myAsg.find(x=>String(x.id)===b.dataset.ex);if(a)openExercise(a)};
 }
+function langSwitch(){return `<div class="row" style="justify-content:flex-end;margin:-4px 0 14px"><span class="small mute">${tx("langHint")}</span><div class="seg" role="group" aria-label="Language / Dil"><button data-lang="en" class="${uiLang==="en"?"on":""}">English</button><button data-lang="tr" class="${uiLang==="tr"?"on":""}">Türkçe</button></div></div>`}
+$("home").addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if(!b)return;uiLang=b.dataset.lang;try{localStorage.setItem(langKey(),uiLang)}catch(x){}loadHome()});
 
 /* ---------- exercise player ---------- */
 let exCur=null;
 function openExercise(a){
   const e=exById(a.exercise_id);exCur={a,e,ans:Array.isArray(a.answers)?a.answers.slice():(e.items?Array(e.items.length).fill(null):null),text:a.answers&&a.answers.text||""};
-  $("exMeta").textContent=`${e.level} · ${SKN[e.skill]} · about ${e.minutes} minutes`;
-  $("exTitle").textContent=e.title;$("exNote").textContent=a.note?"Note from your teacher: "+a.note:"";
+  $("exMeta").textContent=tx("exMeta",e.level,skn(e.skill),e.minutes);$("exBack").textContent=tx("back");
+  $("exTitle").textContent=e.title;$("exNote").textContent=a.note?tx("teacherNote")+a.note:"";
   $("exContext").classList.toggle("hide",!e.context);$("exContext").textContent=e.context||"";$("exContext").style.whiteSpace="pre-line";
   $("exMsg").textContent="";drawExercise();show("exercise");
 }
@@ -360,27 +390,27 @@ function drawExercise(){
   const {a,e,ans}=exCur,done=a.status==="done";
   if(e.type==="write"){
     $("exBody").innerHTML=`<p class="q" style="font-size:20px">${esc(e.prompt)}</p><textarea id="exText" ${done?"readonly":""} aria-label="Your text">${esc(exCur.text)}</textarea><p class="note" id="exWc"></p>`;
-    const wc=()=>{const n=($("exText").value.trim().match(/\S+/g)||[]).length;$("exWc").textContent=n+" words"+(e.minWords?" · aim for at least "+e.minWords:"")};
+    const wc=()=>{const n=($("exText").value.trim().match(/\S+/g)||[]).length;$("exWc").textContent=n+" "+tx("words")+(e.minWords?" · "+tx("aim")+" "+e.minWords:"")};
     $("exText").oninput=()=>{exCur.text=$("exText").value;wc()};wc();
-    $("exSubmit").textContent="Send to my teacher";
+    $("exSubmit").textContent=tx("sendT");
   }else{
     $("exBody").innerHTML=e.items.map((it,i)=>`<div class="exitem"><p>${i+1}. ${esc(it[0])}</p><div class="opts">`+it[1].map((o,k)=>{let c="opt";if(done){if(k===it[2])c+=" right";else if(ans[i]===k)c+=" wrong"}else if(ans[i]===k)c+=" sel";return `<button class="${c}" data-i="${i}" data-k="${k}" ${done?"disabled":""}><span class="b">${done&&k===it[2]?"✓":done&&ans[i]===k?"✗":L[k]}</span><span>${esc(o)}</span></button>`}).join("")+`</div></div>`).join("");
-    $("exSubmit").textContent="Check my answers";
+    $("exSubmit").textContent=tx("check");
   }
   $("exSubmit").classList.toggle("hide",done);
-  $("exScore").textContent=done?(a.max_score?`You got ${a.score} out of ${a.max_score}. Green shows the right answer.`:"Sent to your teacher. Your teacher will read it before your next lesson."):"";
+  $("exScore").textContent=done?(a.max_score?tx("got",a.score,a.max_score):tx("sentT")):"";
   if(done)$("exMsg").textContent="";
 }
 $("exBody").onclick=e=>{const b=e.target.closest(".opt");if(!b||exCur.a.status==="done")return;exCur.ans[+b.dataset.i]=+b.dataset.k;drawExercise()};
 $("exBack").onclick=()=>loadHome();
 $("exSubmit").onclick=async()=>{const {a,e}=exCur,m=$("exMsg");m.className="msg";let row;
-  if(e.type==="write"){const n=(exCur.text.trim().match(/\S+/g)||[]).length;if(n<5){m.textContent="Please write your text first.";return}
+  if(e.type==="write"){const n=(exCur.text.trim().match(/\S+/g)||[]).length;if(n<5){m.textContent=tx("writeFirst");return}
     row={status:"done",answers:{text:exCur.text},score:null,max_score:null,completed_at:new Date().toISOString()}}
-  else{const empty=exCur.ans.filter(x=>x===null).length;if(empty&&$("exSubmit").dataset.warn!=="1"){m.textContent=`${empty} question${empty>1?"s are":" is"} empty. Press again to check anyway.`;$("exSubmit").dataset.warn="1";return}
+  else{const empty=exCur.ans.filter(x=>x===null).length;if(empty&&$("exSubmit").dataset.warn!=="1"){m.textContent=tx("empty",empty);$("exSubmit").dataset.warn="1";return}
     const sc=e.items.reduce((n,it,i)=>n+(exCur.ans[i]===it[2]?1:0),0);row={status:"done",answers:exCur.ans,score:sc,max_score:e.items.length,completed_at:new Date().toISOString()}}
   $("exSubmit").dataset.warn="";$("exSubmit").disabled=true;
   const {error}=await sb.from("assignments").update(row).eq("id",a.id);$("exSubmit").disabled=false;
-  if(error){m.textContent="Could not save. Check your connection and try again.";return}
+  if(error){m.textContent=tx("saveErr");return}
   Object.assign(a,row);drawExercise();window.scrollTo(0,0)};
 
 /* ---------- test ---------- */
