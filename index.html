@@ -184,15 +184,18 @@ $("forgot").onclick=async()=>{const em=$("email").value.trim();if(!em){$("authMs
 
 function topbar(){const w=$("who");w.innerHTML="";if(!me)return;const n=document.createElement("span");n.textContent=(profile?.full_name||me.email)+" · ";const b=document.createElement("button");b.className="link";b.textContent=profile?.role==="teacher"?"Çıkış":"Sign out";b.onclick=async()=>{await sb.auth.signOut()};w.append(n,b)}
 
-sb.auth.onAuthStateChange(async(ev,session)=>{
+// Supabase calls must not be awaited inside the auth callback (it deadlocks), so the work is deferred.
+sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>onAuth(ev,session),0)});
+async function onAuth(ev,session){
   if(ev==="PASSWORD_RECOVERY"){me=session?.user||null;show("auth");setMode("reset");return}
   if(ev==="TOKEN_REFRESHED"||ev==="USER_UPDATED")return;
+  if(ev==="SIGNED_IN"&&me&&session?.user?.id===me.id&&profile)return;
   me=session?.user||null;profile=null;
   if(!me){topbar();show("auth");return}
   const {data}=await sb.from("profiles").select("*").eq("id",me.id).maybeSingle();
   profile=data||{full_name:me.user_metadata?.full_name||"",role:"student"};topbar();
   if(profile.role==="teacher")loadTeacher();else loadHome();
-});
+}
 
 /* ---------- student home ---------- */
 async function loadHome(){
