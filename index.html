@@ -134,6 +134,10 @@ h3{font-size:19px;margin:22px 0 8px}
 details.qrev{border:2px solid var(--line);border-radius:10px;padding:0 14px;margin:10px 0;background:var(--bg)}
 details.qrev>summary{font-weight:500}
 details.onlywrong tr.ok{display:none}
+/* vocabulary */
+.vcard{text-align:center;padding:28px 18px}.vword{font-size:clamp(34px,8vw,52px);font-weight:700;color:var(--red);line-height:1.1}
+.vtr{color:var(--ok);font-weight:500}
+@media(max-width:600px){#vocabBody .rec{grid-template-columns:1fr}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -186,6 +190,14 @@ details.onlywrong tr.ok{display:none}
   <details id="reviewBox" class="hide"><summary>Answer review</summary><div id="review"></div></details>
 </section>
 
+<section id="vocab" class="hide"><div id="vocabBody"></div></section>
+
+<section id="tvocab" class="hide">
+  <div class="tabs ttabs"></div>
+  <h1>Kelimeler</h1>
+  <div id="tvBody"></div>
+</section>
+
 <section id="exercise" class="hide">
   <p class="sec" id="exMeta"></p>
   <h1 id="exTitle"></h1>
@@ -231,6 +243,8 @@ details.onlywrong tr.ok{display:none}
 <script src="lessons-tr.js"></script>
 <script src="exercises.js"></script>
 <script src="materials.js"></script>
+<script src="vocab.js"></script>
+<script src="vocab-tr.js"></script>
 <script>
 {
 const LV=["A1","A2","B1","B2","C1"];
@@ -248,8 +262,8 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const lvName=l=>l==="A0"?"Pre-A1":l;
 const fmtDate=d=>new Date(d).toLocaleDateString("tr-TR",{day:"numeric",month:"long",year:"numeric"});
-const SECTIONS=["loading","auth","home","test","result","exercise","teacher","mats","print","fb"];
-function show(id){for(const s of SECTIONS)$(s).classList.toggle("hide",s!==id);$("main").classList.toggle("wide",id==="teacher"||id==="mats"||id==="fb");window.scrollTo(0,0)}
+const SECTIONS=["loading","auth","home","test","result","exercise","teacher","mats","print","fb","vocab","tvocab"];
+function show(id){for(const s of SECTIONS)$(s).classList.toggle("hide",s!==id);$("main").classList.toggle("wide",id==="teacher"||id==="mats"||id==="fb"||id==="tvocab");window.scrollTo(0,0)}
 
 const cfg=window.APP_CONFIG||{};
 if(!cfg.SUPABASE_URL||!window.supabase){$("loading").innerHTML='<p>This app is not connected to its database yet.</p>';throw new Error("no config")}
@@ -296,11 +310,11 @@ async function loadHome(){
   const b=$("homeBody");
   if(error){b.innerHTML='<p class="msg">Could not load your data. Please refresh the page.</p>';show("home");return}
   if(last){
-    b.innerHTML=langSwitch()+`<div class="card"><p class="mute small">${tx("test")} · ${esc(uiLang==="tr"?fmtDate(last.created_at):new Date(last.created_at).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"}))}</p><div class="big">${esc(lvName(last.level))}</div><p>${esc((uiLang==="tr"?DESC_TR:DESC)[last.level]||"")}</p><button class="btn ghost" id="seeRes">${tx("seeRes")}</button></div><div id="studyArea"></div>`;
+    b.innerHTML=stuTabs("home")+langSwitch()+`<div class="card"><p class="mute small">${tx("test")} · ${esc(uiLang==="tr"?fmtDate(last.created_at):new Date(last.created_at).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"}))}</p><div class="big">${esc(lvName(last.level))}</div><p>${esc((uiLang==="tr"?DESC_TR:DESC)[last.level]||"")}</p><button class="btn ghost" id="seeRes">${tx("seeRes")}</button></div><div id="studyArea"></div>`;
     $("seeRes").onclick=()=>showResult(last,false);
   }else{
     const resume=saved&&saved.ans&&saved.ans.length===Q.length&&saved.ans.some(a=>a!==null);
-    b.innerHTML=`<p>Your first step is the placement test. The questions start easy and get harder. If you really don't know an answer, choose "I don't know" instead of guessing.</p><div class="facts"><div><b>30</b>grammar and vocabulary questions</div><div><b>8</b>reading questions, 2 texts</div><div><b>~30 min</b>no time limit</div></div><div class="nav"><button class="btn" id="startT">${resume?"Continue the test":"Start the test"}</button>${resume?'<button class="btn ghost" id="restartT">Start again</button>':""}</div><p class="note">Your answers are saved as you go, so you can close the page and come back later.</p>${langSwitch()}<div id="studyArea"></div>`;
+    b.innerHTML=stuTabs("home")+`<p>Your first step is the placement test. The questions start easy and get harder. If you really don't know an answer, choose "I don't know" instead of guessing.</p><div class="facts"><div><b>30</b>grammar and vocabulary questions</div><div><b>8</b>reading questions, 2 texts</div><div><b>~30 min</b>no time limit</div></div><div class="nav"><button class="btn" id="startT">${resume?"Continue the test":"Start the test"}</button>${resume?'<button class="btn ghost" id="restartT">Start again</button>':""}</div><p class="note">Your answers are saved as you go, so you can close the page and come back later.</p>${langSwitch()}<div id="studyArea"></div>`;
     $("startT").onclick=()=>{st=resume?saved:{ans:Array(Q.length).fill(null),i:0,t0:Date.now()};save();show("test");render()};
     if(resume)$("restartT").onclick=()=>{st={ans:Array(Q.length).fill(null),i:0,t0:Date.now()};save();show("test");render()};
   }
@@ -649,8 +663,8 @@ async function renderFeedback(){
 }
 /* teacher tabs and feedback inbox */
 let fbAll=[];
-function drawTabs(active){const unread=fbAll.filter(f=>!f.is_read).length;document.querySelectorAll(".ttabs").forEach(t=>t.innerHTML=[["teacher","Öğrencilerim"],["mats","Ders çıktıları"],["fb","Geri bildirimler"+(unread?` (${unread})`:"")]].map(([k,v])=>`<button class="tab${k===active?" on":""}" data-go="${k}">${v}</button>`).join(""))}
-document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(!b)return;const g=b.dataset.go;if(g==="teacher")loadTeacher();else if(g==="mats"){drawMats();drawTabs("mats");show("mats")}else loadFeedback()});
+function drawTabs(active){const unread=fbAll.filter(f=>!f.is_read).length;document.querySelectorAll(".ttabs").forEach(t=>t.innerHTML=[["teacher","Öğrencilerim"],["mats","Ders çıktıları"],["vocab","Kelimeler"],["fb","Geri bildirimler"+(unread?` (${unread})`:"")]].map(([k,v])=>`<button class="tab${k===active?" on":""}" data-go="${k}">${v}</button>`).join(""))}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(!b)return;const g=b.dataset.go;if(g==="teacher")loadTeacher();else if(g==="mats"){drawMats();drawTabs("mats");show("mats")}else if(g==="vocab")loadTVocab();else loadFeedback()});
 async function fetchFeedback(){const {data,error}=await sb.from("feedback").select("*").order("created_at",{ascending:false});fbAll=error?[]:data;return error}
 async function loadFeedback(){show("fb");drawTabs("fb");$("fbList").innerHTML='<p class="mute">Yükleniyor…</p>';
   const err=await fetchFeedback();drawTabs("fb");
@@ -674,6 +688,91 @@ $("fbList").onclick=async e=>{const b=e.target.closest("[data-fb]");if(!b)return
   else res=await sb.from("feedback").delete().eq("id",id);
   b.disabled=false;if(res.error){alertMsg("Kaydedilemedi: "+res.error.message);return}
   await fetchFeedback();drawTabs("fb");drawFeedback();alertMsg(act==="del"?"Silindi.":act==="reply"?"Cevap kaydedildi.":"Güncellendi.",true)};
+/* ---------- vocabulary (student) ---------- */
+const VWORDS={};for(const s of VOCAB)for(const w of s.words)VWORDS[s.set+":"+w[0]]={id:s.set+":"+w[0],set:s.set,level:s.level,w:w[0],pos:w[1],def:w[2],ex:w[3]};
+const VINT=[0,1,3,7,14,30];
+const today=()=>new Date().toISOString().slice(0,10);
+const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
+const VT={en:{tab1:"My page",tab2:"Words",title:"Words",learned:"learned",learning:"learning",due:"to review today",review:n=>`Review now (${n})`,cards:"Cards",practice:"Practice",more:"Other levels",show:"Show the meaning",tr:"Turkish",next:"Next",prev:"Back",back:"Back to words",q1:"Which word matches this meaning?",q2:"Which word completes the sentence?",done:(a,b)=>`You got ${a} out of ${b}.`,again:"Practise again",noTable:"The words section is not ready yet.",nothingDue:"Nothing to review today. Great!",tip:"Learn the words with the cards, then practise. Words you know come back less often; words you miss come back sooner.",of:"of"},
+ tr:{tab1:"Sayfam",tab2:"Kelimeler",title:"Kelimeler",learned:"öğrenildi",learning:"öğreniliyor",due:"bugün tekrar edilecek",review:n=>`Şimdi tekrar et (${n})`,cards:"Kartlar",practice:"Alıştırma",more:"Diğer seviyeler",show:"Anlamını göster",tr:"Türkçesi",next:"İleri",prev:"Geri",back:"Kelimelere dön",q1:"Bu anlam hangi kelimenin?",q2:"Cümleyi hangi kelime tamamlıyor?",done:(a,b)=>`${b} sorudan ${a} doğru.`,again:"Tekrar çalış",noTable:"Kelime bölümü henüz hazır değil.",nothingDue:"Bugün tekrar edilecek kelime yok. Harika!",tip:"Önce kartlarla kelimeleri öğren, sonra alıştırma yap. Bildiğin kelimeler daha seyrek, bilemediklerin daha sık karşına çıkar.",of:"/"}};
+const vt=(k,...a)=>{const v=VT[uiLang][k];return typeof v==="function"?v(...a):v};
+function stuTabs(active){return `<div class="tabs"><button class="tab${active==="home"?" on":""}" data-stab="home">${vt("tab1")}</button><button class="tab${active==="vocab"?" on":""}" data-stab="vocab">${vt("tab2")}</button></div>`}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-stab]");if(!b)return;if(b.dataset.stab==="home")loadHome();else loadVocab()});
+let vProg={},vPlan="A1",vRun=null;
+const vLearned=p=>p&&p.box>=4;
+async function loadVocab(){
+  show("vocab");const box=$("vocabBody");box.innerHTML=stuTabs("vocab")+'<p class="mute">…</p>';
+  const [pr,sp,res]=await Promise.all([sb.from("vocab_progress").select("*").eq("student_id",me.id),sb.from("study_profiles").select("*").eq("student_id",me.id).maybeSingle(),sb.from("placement_results").select("level").eq("user_id",me.id).order("created_at",{ascending:false}).limit(1)]);
+  if(pr.error){box.innerHTML=stuTabs("vocab")+`<p class="mute">${vt("noTable")}</p>`;return}
+  vProg={};for(const p of pr.data)vProg[p.word_id]=p;
+  vPlan=planLevelOf(sp.data,res.data&&res.data[0]);drawVocab();
+}
+function setStats(s){const ids=s.words.map(w=>s.set+":"+w[0]);return {n:ids.length,learned:ids.filter(i=>vLearned(vProg[i])).length,started:ids.filter(i=>vProg[i]).length}}
+function drawVocab(){
+  const all=Object.values(vProg),learned=all.filter(vLearned).length,dueIds=all.filter(p=>p.due_on<=today()&&VWORDS[p.word_id]).map(p=>p.word_id);
+  const setRow=s=>{const st=setStats(s),t=uiLang==="tr"&&LESSONS_TR[s.set]?LESSONS_TR[s.set].title:s.title;return `<div class="rec"><div><b>${esc(s.title)}</b>${uiLang==="tr"&&t!==s.title?` <span class="small mute">(${esc(t)})</span>`:""}<br><span class="pill">${s.level}</span><span class="pill${st.learned===st.n?" g":""}">${st.learned} ${vt("of")} ${st.n} ${vt("learned")}</span><div class="meter" style="max-width:220px"><i style="width:${Math.round(100*st.learned/st.n)}%"></i></div></div><div class="row"><button class="btn sm ghost" data-vc="${s.set}">${vt("cards")}</button><button class="btn sm" data-vp="${s.set}">${vt("practice")}</button></div></div>`};
+  const mine=VOCAB.filter(s=>s.level===vPlan),other=VOCAB.filter(s=>s.level!==vPlan);
+  $("vocabBody").innerHTML=stuTabs("vocab")+`<h1>${vt("title")}</h1><p class="mute small">${vt("tip")}</p>
+   <div class="facts"><div><b>${learned}</b>${vt("learned")}</div><div><b>${all.length-learned}</b>${vt("learning")}</div><div><b>${dueIds.length}</b>${vt("due")}</div></div>
+   ${dueIds.length?`<p><button class="btn" data-vdue="1">${vt("review",dueIds.length)}</button></p>`:`<p class="msg good">${vt("nothingDue")}</p>`}
+   <div class="card"><h2>${vPlan}</h2>${mine.map(setRow).join("")}</div>
+   <details><summary>${vt("more")}</summary>${other.map(setRow).join("")}</details>`;
+}
+$("vocabBody").onclick=e=>{const c=e.target.closest("[data-vc]"),p=e.target.closest("[data-vp]"),d=e.target.closest("[data-vdue]");
+  if(c){const s=VOCAB.find(x=>x.set===c.dataset.vc);vRun={mode:"cards",ids:s.words.map(w=>s.set+":"+w[0]),i:0,open:false};drawRun()}
+  else if(p){const s=VOCAB.find(x=>x.set===p.dataset.vp);startPractice(s.words.map(w=>s.set+":"+w[0]))}
+  else if(d)startPractice(Object.values(vProg).filter(x=>x.due_on<=today()&&VWORDS[x.word_id]).map(x=>x.word_id).slice(0,20));
+  const a=e.target.closest("[data-vr]");if(a)runAction(a.dataset.vr,a)};
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function startPractice(ids){
+  const qs=shuffle(ids).map(id=>{const w=VWORDS[id],pool=shuffle(Object.values(VWORDS).filter(x=>x.set===w.set&&x.id!==id)).slice(0,3).map(x=>x.w);
+    return {id,type:Math.random()<.5?1:2,opts:shuffle([w.w,...pool]),ans:null}});
+  vRun={mode:"practice",qs,i:0,score:0};drawRun()}
+const blank=(ex,w)=>{const i=ex.toLowerCase().indexOf(w.toLowerCase());return i<0?ex:ex.slice(0,i)+"_____"+ex.slice(i+w.length)};
+const trOf=id=>VOCAB_TR[id]||"";
+function drawRun(){
+  const r=vRun,box=$("vocabBody"),top=`<p><button class="btn sm ghost" data-vr="exit">${vt("back")}</button></p>`;
+  if(r.mode==="cards"){const w=VWORDS[r.ids[r.i]];
+    box.innerHTML=top+`<p class="sec">${r.i+1} / ${r.ids.length}</p><div class="card vcard"><div class="vword">${esc(w.w)}</div><p class="mute">${esc(w.pos)}</p>
+     ${r.open?`<p><b>${esc(w.def)}</b></p><p class="passage" style="margin:0 0 10px">${esc(w.ex)}</p>${uiLang==="tr"||r.tr?`<p class="vtr">${esc(trOf(w.id))}</p>`:`<button class="btn sm ghost" data-vr="tr">${vt("tr")}</button>`}`:`<button class="btn" data-vr="open">${vt("show")}</button>`}</div>
+     <div class="nav"><button class="btn ghost" data-vr="prev" ${r.i===0?"disabled":""}>${vt("prev")}</button><button class="btn" data-vr="next" ${r.i===r.ids.length-1?"disabled":""}>${vt("next")}</button></div>`;return}
+  if(r.i>=r.qs.length){box.innerHTML=top+`<div class="card"><div class="big">${r.score}/${r.qs.length}</div><p>${vt("done",r.score,r.qs.length)}</p><button class="btn" data-vr="exit">${vt("back")}</button></div>`;return}
+  const q=r.qs[r.i],w=VWORDS[q.id],answered=q.ans!==null;
+  box.innerHTML=top+`<p class="sec">${r.i+1} / ${r.qs.length}</p><p class="mute small">${q.type===1?vt("q1"):vt("q2")}</p><p class="q">${esc(q.type===1?w.def:blank(w.ex,w.w))}</p>
+   <div class="opts">${q.opts.map((o,k)=>{let c="opt";if(answered){if(o===w.w)c+=" right";else if(q.ans===k)c+=" wrong"}return `<button class="${c}" data-vr="ans" data-k="${k}" ${answered?"disabled":""}><span class="b">${answered&&o===w.w?"✓":answered&&q.ans===k?"✗":L[k]}</span><span>${esc(o)}</span></button>`}).join("")}</div>
+   ${answered?`<div class="passage"><b>${esc(w.w)}</b> · ${esc(w.def)}<br>${esc(w.ex)}${trOf(w.id)?`<br><span class="vtr">${esc(trOf(w.id))}</span>`:""}</div><div class="nav"><span></span><button class="btn" data-vr="qnext">${vt("next")}</button></div>`:""}`;
+}
+async function runAction(act,b){const r=vRun;
+  if(act==="exit"){vRun=null;drawVocab();window.scrollTo(0,0);return}
+  if(act==="open"){r.open=true}else if(act==="tr"){r.tr=true}else if(act==="next"){r.i++;r.open=false;r.tr=false}else if(act==="prev"){r.i--;r.open=false;r.tr=false}
+  else if(act==="qnext"){r.i++}
+  else if(act==="ans"){const q=r.qs[r.i];if(q.ans!==null)return;q.ans=+b.dataset.k;const w=VWORDS[q.id],ok=q.opts[q.ans]===w.w;if(ok)r.score++;
+    const p=vProg[q.id]||{box:0,correct:0,wrong:0},nb=ok?Math.min(5,p.box+1):1;
+    const row={student_id:me.id,word_id:q.id,box:nb,correct:p.correct+(ok?1:0),wrong:p.wrong+(ok?0:1),due_on:addDays(VINT[nb]),last_seen:new Date().toISOString()};
+    vProg[q.id]=row;drawRun();
+    const {error}=await sb.from("vocab_progress").upsert(row,{onConflict:"student_id,word_id"});if(error)console.error(error);return}
+  drawRun()}
+
+/* ---------- vocabulary (teacher) ---------- */
+let tvAll=[];
+async function loadTVocab(){show("tvocab");drawTabs("vocab");$("tvBody").innerHTML='<p class="mute">Yükleniyor…</p>';
+  const {data,error}=await sb.from("vocab_progress").select("*");
+  if(error){$("tvBody").innerHTML=`<p class="msg">Kelime verileri yüklenemedi: ${esc(error.message)}. schema-v4-vocab.sql çalıştırıldı mı?</p>`;return}
+  if(!roster.length)try{await fetchAll()}catch(e){}
+  tvAll=data;drawTVocab(null)}
+function drawTVocab(openSid){
+  const t=today(),rows=roster.map(s=>{const p=tvAll.filter(x=>x.student_id===s.id&&VWORDS[x.word_id]);return {s,p,learned:p.filter(vLearned).length,hard:p.filter(x=>x.wrong>=2&&x.wrong>=x.correct),due:p.filter(x=>x.due_on<=t).length,last:p.reduce((m,x)=>x.last_seen>m?x.last_seen:m,"")}});
+  $("tvBody").innerHTML=`<p class="mute small">"Öğrenildi": art arda en az 4 kez doğru bilinen kelime. "Zorlanıyor": en az 2 kez yanlış yapılan ve yanlışı doğrusundan fazla olan kelime.</p>`+
+   (rows.length?`<table class="stack reg"><thead><tr><th>Öğrenci</th><th>Plan</th><th>Çalıştığı</th><th>Öğrendiği</th><th>Zorlandığı</th><th>Tekrar bekleyen</th><th>Son çalışma</th></tr></thead><tbody>`+rows.map(r=>`<tr class="click" data-tv="${esc(r.s.id)}" tabindex="0"><td>${esc(r.s.full_name||r.s.email)}</td><td>${esc(planLevelOf(r.s.sp,r.s.res))}</td><td>${r.p.length}</td><td class="y">${r.learned}</td><td class="${r.hard.length?"n":""}">${r.hard.length}</td><td>${r.due}</td><td>${r.last?esc(fmtDate(r.last)):'<span class="mute">Henüz yok</span>'}</td></tr>`).join("")+`</tbody></table>`:`<p class="mute">Henüz öğrenci yok.</p>`)+`<div id="tvDetail"></div>`;
+  if(openSid)tvDetail(rows.find(r=>r.s.id===openSid))}
+function tvDetail(r){if(!r)return;const d=$("tvDetail"),pl=planLevelOf(r.s.sp,r.s.res);
+  const setLine=s=>{const ids=s.words.map(w=>s.set+":"+w[0]),ps=ids.map(i=>r.p.find(x=>x.word_id===i)).filter(Boolean);return `<tr><td>${s.level} · ${esc(s.title)}</td><td>${ps.length}/${ids.length}</td><td class="y">${ps.filter(vLearned).length}</td><td>${ps.filter(x=>x.wrong>=2&&x.wrong>=x.correct).map(x=>esc(VWORDS[x.word_id].w)).join(", ")}</td></tr>`};
+  d.innerHTML=`<div class="card"><h2>${esc(r.s.full_name||r.s.email)}</h2>
+   <h3>Zorlandığı kelimeler</h3>${r.hard.length?`<table class="stack"><thead><tr><th>Kelime</th><th>Anlamı</th><th>Doğru</th><th>Yanlış</th></tr></thead><tbody>`+r.hard.map(x=>{const w=VWORDS[x.word_id];return `<tr><td><b>${esc(w.w)}</b> <span class="small mute">${esc(trOf(w.id))}</span></td><td class="small">${esc(w.def)}</td><td class="y">${x.correct}</td><td class="n">${x.wrong}</td></tr>`}).join("")+`</tbody></table>`:`<p class="mute">Zorlandığı kelime yok.</p>`}
+   <h3>Setlere göre</h3><table class="stack"><thead><tr><th>Set</th><th>Çalıştığı</th><th>Öğrendiği</th><th>Zorlandığı</th></tr></thead><tbody>${VOCAB.filter(s=>s.level===pl||r.p.some(x=>x.word_id.startsWith(s.set+":"))).map(setLine).join("")}</tbody></table></div>`;
+  d.scrollIntoView({behavior:"smooth"})}
+$("tvBody").onclick=e=>{const tr=e.target.closest("[data-tv]");if(tr)drawTVocab(tr.dataset.tv)};
+$("tvBody").onkeydown=e=>{if(e.key==="Enter"){const tr=e.target.closest("[data-tv]");if(tr)drawTVocab(tr.dataset.tv)}};
 }
 </script>
 </body>
