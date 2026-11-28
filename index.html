@@ -124,6 +124,12 @@ h3{font-size:19px;margin:22px 0 8px}
 .pcards div{border-right:1.5px dashed #555;border-bottom:1.5px dashed #555;min-height:90px;display:grid;place-items:center;text-align:center;padding:10px;font-size:20px;font-weight:500}
 .pplan{font-size:14px}.pplan td{border-bottom:1px solid #ccc;color:#1b1d2a}.pplan .pnote{width:28%}
 @media print{@page{margin:14mm}html,body{background:#fff!important;color:#000}.top,.noprint,.tabs{display:none!important}.band{padding:0!important}.paper{border:0;padding:0;margin:0;max-width:none;font-size:11.5pt}.pg+.pg{break-before:page}.pcards div{break-inside:avoid}.ptasks li{break-inside:avoid}}
+/* feedback */
+.stars{display:flex;gap:4px}.stars button{width:40px;height:40px;border-radius:8px;border:2px solid var(--line);background:transparent;color:var(--line);font-size:20px;cursor:pointer;padding:0}
+.stars button.on{color:var(--red);border-color:var(--red)}
+.fbitem{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.fbitem p{margin:0 0 6px}
+.reply{background:var(--bg);border-left:4px solid var(--ok);padding:8px 12px;border-radius:6px;font-size:15px}
+.fbcard.unread{border-left:4px solid var(--red)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -188,7 +194,7 @@ h3{font-size:19px;margin:22px 0 8px}
 </section>
 
 <section id="mats" class="hide">
-  <div class="tabs"><button class="tab" id="mTabS">Öğrencilerim</button><button class="tab on">Ders çıktıları</button></div>
+  <div class="tabs ttabs"></div>
   <h1>Ders çıktıları</h1>
   <p class="mute">Her ders için yazdırılabilir öğrenci kâğıdı, kesip kullanılacak kartlar ve öğretmen kopyası (plan ve cevap anahtarı). Online derste öğrenci kâğıdının metnini kopyalayıp ortak dokümana yapıştırabilirsin.</p>
   <div id="matList"></div>
@@ -199,8 +205,15 @@ h3{font-size:19px;margin:22px 0 8px}
   <div id="prDoc"></div>
 </section>
 
+<section id="fb" class="hide">
+  <div class="tabs ttabs"></div>
+  <h1>Geri bildirimler</h1>
+  <div class="row" style="margin-bottom:16px"><p class="mute" id="fbCount" style="margin:0"></p><select id="fbFilter" aria-label="Filtre"><option value="all">Hepsi</option><option value="unread">Okunmamış</option><option value="lesson">Dersler</option><option value="exercise">Alıştırmalar</option><option value="site">Site</option><option value="other">Diğer</option></select></div>
+  <div id="fbList"></div>
+</section>
+
 <section id="teacher" class="hide">
-  <div class="tabs"><button class="tab on" id="tTabS">Öğrencilerim</button><button class="tab" id="tTabM">Ders çıktıları</button></div>
+  <div class="tabs ttabs"></div>
   <h1>Öğrencilerim</h1>
   <p class="mute" id="tcount"></p>
   <input type="text" class="search" id="tsearch" placeholder="İsimle ara" aria-label="İsimle ara">
@@ -231,8 +244,8 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const lvName=l=>l==="A0"?"Pre-A1":l;
 const fmtDate=d=>new Date(d).toLocaleDateString("tr-TR",{day:"numeric",month:"long",year:"numeric"});
-const SECTIONS=["loading","auth","home","test","result","exercise","teacher","mats","print"];
-function show(id){for(const s of SECTIONS)$(s).classList.toggle("hide",s!==id);$("main").classList.toggle("wide",id==="teacher"||id==="mats");window.scrollTo(0,0)}
+const SECTIONS=["loading","auth","home","test","result","exercise","teacher","mats","print","fb"];
+function show(id){for(const s of SECTIONS)$(s).classList.toggle("hide",s!==id);$("main").classList.toggle("wide",id==="teacher"||id==="mats"||id==="fb");window.scrollTo(0,0)}
 
 const cfg=window.APP_CONFIG||{};
 if(!cfg.SUPABASE_URL||!window.supabase){$("loading").innerHTML='<p>This app is not connected to its database yet.</p>';throw new Error("no config")}
@@ -367,12 +380,13 @@ async function renderStudy(last){
   if(logs.length)h+=`<details><summary>${tx("past")} (${logs.length})</summary>`+logs.map(g=>{const l=lessonById(g.lesson_id);return `<p><b>${esc(fmtUi(g.held_on))} · ${esc(l?lessonText(l).title:g.lesson_id)}</b>${g.summary?`<br><span class="small">${esc(g.summary)}</span>`:""}</p>`}).join("")+`</details>`;
   h+=`</div>`;
   // time
-  h+=`<div class="card"><h2>${tx("time")}</h2><p class="mute small">${s?tx("timeHas"):tx("timeNo")}</p>${spForm(s,tr)}<button class="btn" id="spSave">${tx("save")}</button><p class="msg" id="spMsg" role="status"></p></div>`;
+  h+=`<div class="card"><h2>${tx("time")}</h2><p class="mute small">${s?tx("timeHas"):tx("timeNo")}</p>${spForm(s,tr)}<button class="btn" id="spSave">${tx("save")}</button><p class="msg" id="spMsg" role="status"></p></div><div id="fbArea"></div>`;
   box.innerHTML=h;
   $("spSave").onclick=async()=>{const m=$("spMsg");m.className="msg";$("spSave").disabled=true;
     const {error}=await sb.from("study_profiles").upsert({student_id:me.id,...readSp()},{onConflict:"student_id"});
     $("spSave").disabled=false;if(error){m.textContent=tx("noSave")+error.message;return}m.className="msg good";m.textContent=tx("saved")};
   box.onclick=e=>{const b=e.target.closest("[data-ex]");if(!b)return;const a=myAsg.find(x=>String(x.id)===b.dataset.ex);if(a)openExercise(a)};
+  renderFeedback();
 }
 function langSwitch(){return `<div class="row" style="justify-content:flex-end;margin:-4px 0 14px"><span class="small mute">${tx("langHint")}</span><div class="seg" role="group" aria-label="Language / Dil"><button data-lang="en" class="${uiLang==="en"?"on":""}">English</button><button data-lang="tr" class="${uiLang==="tr"?"on":""}">Türkçe</button></div></div>`}
 $("home").addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if(!b)return;uiLang=b.dataset.lang;try{localStorage.setItem(langKey(),uiLang)}catch(x){}loadHome()});
@@ -479,8 +493,9 @@ async function fetchAll(){
 }
 async function loadTeacher(){
   show("teacher");$("tcount").textContent="Yükleniyor…";$("tdetail").innerHTML="";
-  try{await fetchAll()}catch(e){$("tcount").textContent="Veriler yüklenemedi: "+e.message;return}
-  drawRoster();
+  drawTabs("teacher");
+  try{await Promise.all([fetchAll(),fetchFeedback()])}catch(e){$("tcount").textContent="Veriler yüklenemedi: "+e.message;return}
+  drawTabs("teacher");drawRoster();
 }
 async function refresh(){try{await fetchAll()}catch(e){alertMsg("Yenilenemedi: "+e.message);return}drawRoster();const s=roster.find(x=>x.id===openId);if(s)renderDetail(s,true)}
 function alertMsg(t,good){let m=$("toast");if(!m){m=document.createElement("div");m.id="toast";m.setAttribute("role","status");document.body.append(m)}m.textContent=t;m.className=good?"good":"";m.style.display=t?"block":"none";clearTimeout(m._t);m._t=setTimeout(()=>m.style.display="none",good?2500:7000)}
@@ -579,9 +594,7 @@ function drawMats(){
 const matButtons=id=>MATERIALS[id]?`<button class="btn sm" data-pr="${id}" data-k="student">Öğrenci kâğıdı</button><button class="btn sm ghost" data-pr="${id}" data-k="cards">Kartlar</button><button class="btn sm ghost" data-pr="${id}" data-k="teacher">Öğretmen kopyası</button>`:"";
 $("matList").onclick=e=>{const f=e.target.closest("[data-mf]");if(f){matFmt=f.dataset.mf;drawMats();return}const b=e.target.closest("[data-pr]");if(b){matBack="mats";openPrint(b.dataset.pr,b.dataset.k)}};
 $("matList").onchange=e=>{if(e.target.id==="matMin"){matMin=+e.target.value}};
-$("tTabS").onclick=()=>{$("tTabS").classList.add("on");$("tTabM").classList.remove("on");loadTeacher()};
-$("tTabM").onclick=()=>{drawMats();show("mats")};
-$("mTabS").onclick=()=>loadTeacher();
+
 const lines=n=>'<div class="ln"></div>'.repeat(n);
 function handout(l,m){return `<div class="paper pg"><div class="phead"><b>English with Sueda</b><span>${l.level} · Lesson: ${esc(l.title)}</span></div><p class="small">Name: ________________________ &nbsp; Date: ____________</p>
   <h2>${esc(l.title)}</h2><p><b>Today I can:</b> ${esc(l.cando)}</p>
@@ -604,8 +617,55 @@ function openPrint(id,kind){const l=lessonById(id),m=MATERIALS[id];prCur={l,m,ki
   $("prDoc").innerHTML=kind==="student"?handout(l,m):kind==="cards"?cardsPage(l,m):teacherPage(l,m);
   $("prCopy").classList.toggle("hide",kind!=="student");show("print")}
 $("prPrint").onclick=()=>window.print();
-$("prBack").onclick=()=>{if(matBack==="mats"){drawMats();show("mats")}else{show("teacher");const s=roster.find(x=>x.id===openId);if(s)renderDetail(s,true)}};
+$("prBack").onclick=()=>{if(matBack==="mats"){drawMats();drawTabs("mats");show("mats")}else{show("teacher");const s=roster.find(x=>x.id===openId);if(s)renderDetail(s,true)}};
 $("prCopy").onclick=async()=>{try{await navigator.clipboard.writeText(handoutText(prCur.l,prCur.m));$("prCopy").textContent="Kopyalandı ✓"}catch(e){$("prCopy").textContent="Kopyalanamadı"}setTimeout(()=>$("prCopy").textContent="Metni kopyala (online ders için)",2000)};
+/* ---------- feedback ---------- */
+const FBT={lesson:["Lessons","Dersler","Dersler"],exercise:["Exercises","Alıştırmalar","Alıştırmalar"],site:["The website","Site","Site"],other:["Other","Diğer","Diğer"]};
+let fbRating=0;
+async function renderFeedback(){
+  const box=$("fbArea");if(!box)return;const tr=uiLang==="tr";
+  const {data,error}=await sb.from("feedback").select("*").eq("student_id",me.id).order("created_at",{ascending:false});
+  if(error){box.innerHTML="";return}
+  fbRating=0;
+  box.innerHTML=`<div class="card"><h2>${tr?"Geri bildirim":"Feedback"}</h2><p class="mute small">${tr?"Derslerde, alıştırmalarda ya da sitede neyin işe yaradığını, neyin yaramadığını öğretmenine yaz. İngilizce ya da Türkçe yazabilirsin; sadece öğretmenin görür.":"Tell your teacher what works for you and what doesn't: lessons, exercises or the website. You can write in English or Turkish. Only your teacher sees it."}</p>
+  <div class="grid2"><div><label for="fbTopic">${tr?"Konu":"Topic"}</label><select id="fbTopic">${Object.entries(FBT).map(([k,v])=>`<option value="${k}">${tr?v[1]:v[0]}</option>`).join("")}</select></div>
+  <div><label>${tr?"Puan (isteğe bağlı)":"Rating (optional)"}</label><div class="stars" role="group" aria-label="Rating">${[1,2,3,4,5].map(n=>`<button type="button" data-star="${n}" aria-label="${n}">★</button>`).join("")}</div></div></div>
+  <label for="fbMsg">${tr?"Mesajın":"Your message"}</label><textarea id="fbMsg" maxlength="4000"></textarea>
+  <div style="margin-top:12px"><button class="btn" id="fbSend">${tr?"Gönder":"Send"}</button></div><p class="msg" id="fbOut" role="status"></p>
+  ${data.length?`<details><summary>${tr?"Gönderdiklerim":"What I sent"} (${data.length})</summary>`+data.map(f=>`<div class="fbitem"><p class="small mute">${esc(fmtUi(f.created_at))} · ${esc(tr?FBT[f.topic][1]:FBT[f.topic][0])}${f.rating?" · "+"★".repeat(f.rating):""}</p><p style="white-space:pre-line">${esc(f.message)}</p>${f.teacher_reply?`<div class="reply"><b>${tr?"Öğretmeninin cevabı":"Your teacher's reply"}:</b><br><span style="white-space:pre-line">${esc(f.teacher_reply)}</span></div>`:""}</div>`).join("")+`</details>`:""}</div>`;
+  box.querySelector(".stars").onclick=e=>{const b=e.target.closest("[data-star]");if(!b)return;const n=+b.dataset.star;fbRating=fbRating===n?0:n;box.querySelectorAll("[data-star]").forEach(x=>x.classList.toggle("on",+x.dataset.star<=fbRating))};
+  $("fbSend").onclick=async()=>{const m=$("fbOut"),msg=$("fbMsg").value.trim();m.className="msg";if(!msg){m.textContent=tr?"Önce mesajını yaz.":"Please write your message first.";return}
+    $("fbSend").disabled=true;const {error}=await sb.from("feedback").insert({topic:$("fbTopic").value,rating:fbRating||null,message:msg});$("fbSend").disabled=false;
+    if(error){m.textContent=(tr?"Gönderilemedi: ":"Could not send: ")+error.message;return}
+    await renderFeedback();const o=$("fbOut");o.className="msg good";o.textContent=tr?"Teşekkürler! Öğretmenine iletildi.":"Thank you! Your teacher will read it."};
+}
+/* teacher tabs and feedback inbox */
+let fbAll=[];
+function drawTabs(active){const unread=fbAll.filter(f=>!f.is_read).length;document.querySelectorAll(".ttabs").forEach(t=>t.innerHTML=[["teacher","Öğrencilerim"],["mats","Ders çıktıları"],["fb","Geri bildirimler"+(unread?` (${unread})`:"")]].map(([k,v])=>`<button class="tab${k===active?" on":""}" data-go="${k}">${v}</button>`).join(""))}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(!b)return;const g=b.dataset.go;if(g==="teacher")loadTeacher();else if(g==="mats"){drawMats();drawTabs("mats");show("mats")}else loadFeedback()});
+async function fetchFeedback(){const {data,error}=await sb.from("feedback").select("*").order("created_at",{ascending:false});fbAll=error?[]:data;return error}
+async function loadFeedback(){show("fb");drawTabs("fb");$("fbList").innerHTML='<p class="mute">Yükleniyor…</p>';
+  const err=await fetchFeedback();drawTabs("fb");
+  if(err){$("fbList").innerHTML=`<p class="msg">Geri bildirimler yüklenemedi: ${esc(err.message)}. schema-v3-feedback.sql çalıştırıldı mı?</p>`;return}
+  drawFeedback()}
+function drawFeedback(){
+  const who=id=>{const s=roster.find(x=>x.id===id);return s?(s.full_name||s.email):"Öğrenci"};
+  const f=$("fbFilter").value,list=fbAll.filter(x=>f==="all"||(f==="unread"?!x.is_read:x.topic===f));
+  $("fbCount").textContent=fbAll.length?`${fbAll.length} geri bildirim · ${fbAll.filter(x=>!x.is_read).length} okunmamış`:"Henüz geri bildirim yok. Öğrenciler kendi sayfalarının altındaki formdan yazabiliyor.";
+  $("fbList").innerHTML=list.map(x=>`<div class="card fbcard${x.is_read?"":" unread"}"><p class="small mute">${esc(fmtDate(x.created_at))} · <b>${esc(who(x.student_id))}</b> · ${esc(FBT[x.topic][2])}${x.rating?` · <span class="n">${"★".repeat(x.rating)}</span>`:""}${x.is_read?"":' <span class="pill r">Yeni</span>'}</p>
+   <p style="white-space:pre-line">${esc(x.message)}</p>
+   <label for="rp${x.id}" class="small">Cevabın (öğrenci kendi sayfasında görür)</label><textarea id="rp${x.id}" style="min-height:70px">${esc(x.teacher_reply||"")}</textarea>
+   <div class="row" style="margin-top:10px"><button class="btn sm" data-fb="reply" data-id="${x.id}">Cevabı kaydet</button><button class="btn sm ghost" data-fb="read" data-id="${x.id}" data-v="${x.is_read?0:1}">${x.is_read?"Okunmadı yap":"Okundu yap"}</button><button class="btn sm ghost" data-fb="del" data-id="${x.id}">Sil</button></div></div>`).join("");
+}
+$("fbFilter").onchange=drawFeedback;
+$("fbList").onclick=async e=>{const b=e.target.closest("[data-fb]");if(!b)return;const id=+b.dataset.id,act=b.dataset.fb;let res;
+  if(act==="del"&&!b.dataset.sure){b.dataset.sure="1";b.textContent="Emin misin?";return}
+  b.disabled=true;
+  if(act==="reply"){const t=$("rp"+id).value.trim();res=await sb.from("feedback").update({teacher_reply:t||null,replied_at:t?new Date().toISOString():null,is_read:true}).eq("id",id)}
+  else if(act==="read")res=await sb.from("feedback").update({is_read:b.dataset.v==="1"}).eq("id",id);
+  else res=await sb.from("feedback").delete().eq("id",id);
+  b.disabled=false;if(res.error){alertMsg("Kaydedilemedi: "+res.error.message);return}
+  await fetchFeedback();drawTabs("fb");drawFeedback();alertMsg(act==="del"?"Silindi.":act==="reply"?"Cevap kaydedildi.":"Güncellendi.",true)};
 }
 </script>
 </body>
