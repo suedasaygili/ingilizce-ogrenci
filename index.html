@@ -130,6 +130,10 @@ h3{font-size:19px;margin:22px 0 8px}
 .fbitem{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.fbitem p{margin:0 0 6px}
 .reply{background:var(--bg);border-left:4px solid var(--ok);padding:8px 12px;border-radius:6px;font-size:15px}
 .fbcard.unread{border-left:4px solid var(--red)}
+/* per-question review */
+details.qrev{border:2px solid var(--line);border-radius:10px;padding:0 14px;margin:10px 0;background:var(--bg)}
+details.qrev>summary{font-weight:500}
+details.onlywrong tr.ok{display:none}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -470,7 +474,7 @@ $("backHome").onclick=()=>loadHome();
 /* ---------- result (student and teacher) ---------- */
 function ladder(by){return LV.map(l=>{const p=Math.round(100*by[l].c/by[l].t);return `<div class="rung${p>=65?" pass":""}"><span class="lv">${l}</span><div class="bar"><i style="width:0" data-w="${p}"></i></div><span class="pc">${by[l].c}/${by[l].t}</span></div>`}).join("")}
 function grow(){requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll(".bar i").forEach(b=>b.style.width=b.dataset.w+"%")))}
-function reviewTable(ans,tr){const S=tr?SKTR:SK;return `<table class="stack"><thead><tr><th>${tr?"No":"No"}</th><th>${tr?"Seviye":"Level"}</th><th>${tr?"Soru":"Question"}</th><th>${tr?"Cevabı":"Answer"}</th><th>${tr?"Doğrusu":"Correct"}</th></tr></thead><tbody>`+Q.map((q,k)=>{const a=ans[k],ok=a===q[4];return `<tr><td>${k+1}</td><td>${q[0]} · ${S[q[1]]}</td><td>${esc(q[2])}</td><td class="${ok?"y":"n"}">${a===null||a===4||a===undefined?(tr?"Boş / Bilmiyorum":"Blank / I don't know"):esc(q[3][a])}</td><td>${esc(q[3][q[4]])}</td></tr>`}).join("")+`</tbody></table>`}
+function reviewTable(ans,tr){const S=tr?SKTR:SK;return `<table class="stack"><thead><tr><th>${tr?"No":"No"}</th><th>${tr?"Seviye":"Level"}</th><th>${tr?"Soru":"Question"}</th><th>${tr?"Cevabı":"Answer"}</th><th>${tr?"Doğrusu":"Correct"}</th><th></th></tr></thead><tbody>`+Q.map((q,k)=>{const a=ans[k],ok=a===q[4];return `<tr class="${ok?"ok":"bad"}"><td>${k+1}</td><td>${q[0]} · ${S[q[1]]}</td><td>${esc(q[2])}</td><td class="${ok?"y":"n"}">${a===null||a===4||a===undefined?(tr?"Boş / Bilmiyorum":"Blank / I don't know"):esc(q[3][a])}</td><td>${esc(q[3][q[4]])}</td><td class="${ok?"y":"n"}">${ok?"✓":"✗"}</td></tr>`}).join("")+`</tbody></table>`}
 function showResult(r){
   $("rname").textContent=(profile.full_name||me.email)+" · "+fmtDate(r.created_at);
   $("rlevel").textContent=lvName(r.level);$("rdesc").textContent=DESC[r.level]||"";
@@ -516,7 +520,7 @@ function renderDetail(s,keepScroll){
   const d=$("tdetail"),r=s.res,v={...SPDEF,...(s.sp||{})},pl=planLevelOf(s.sp,r),fmt=planFmt||v.lesson_format;
   const weak=weakTags(r),focus=new Set(s.tn?.focus||[]),nx=nextLesson(pl,s.logs);
   let h=`<div class="card"><h2>${esc(s.full_name||"(isimsiz)")}</h2>`;
-  if(r){h+=`<p class="mute">${esc(fmtDate(r.created_at))}${r.minutes?" · "+r.minutes+" dk":""}${s.n>1?" · "+s.n+" deneme (en sonuncusu gösteriliyor)":""}</p><div class="big">${esc(lvName(r.level))}</div><div class="ladder">${ladder(r.by_level)}</div><div class="facts"><div><b>${r.total}/${Q.length}</b>toplam doğru</div>`+Object.keys(SKTR).map(k=>`<div><b>${r.by_skill[k].c}/${r.by_skill[k].t}</b>${SKTR[k]}</div>`).join("")+`</div><details><summary>Soru soru cevapları</summary>${reviewTable(r.answers,true)}</details>`}
+  if(r){h+=`<p class="mute">${esc(fmtDate(r.created_at))}${r.minutes?" · "+r.minutes+" dk":""}${s.n>1?" · "+s.n+" deneme (en sonuncusu gösteriliyor)":""}</p><div class="big">${esc(lvName(r.level))}</div><div class="ladder">${ladder(r.by_level)}</div><div class="facts"><div><b>${r.total}/${Q.length}</b>toplam doğru</div>`+Object.keys(SKTR).map(k=>`<div><b>${r.by_skill[k].c}/${r.by_skill[k].t}</b>${SKTR[k]}</div>`).join("")+`</div><details class="qrev"><summary>Sınav: soru soru doğru / yanlış (${r.total}/${Q.length} doğru)</summary><label class="small" style="display:flex;gap:8px;align-items:center;margin:4px 0 10px"><input type="checkbox" class="onlyWrong"> Sadece yanlışları göster</label>${reviewTable(r.answers,true)}</details>`}
   else h+=`<p class="mute">Bu öğrenci henüz sınava girmedi. Plan seviyesini aşağıdan elle seçebilirsin.</p>`;
   h+=`</div>`;
   // settings
@@ -537,6 +541,8 @@ function renderDetail(s,keepScroll){
   h+=recs.length?recs.map(x=>{const fits=pm+x.e.minutes<=bud;return `<div class="rec"><div><b>${esc(x.e.title)}</b> <span class="pill">${x.e.level} · ${SKTR[x.e.skill]||"Yazma"}</span><span class="pill${fits?"":" r"}">${x.e.minutes} dk</span><br>${x.why.map(w=>`<span class="small mute">${esc(w)}</span>`).join("<br>")}</div><button class="btn sm" data-act="assign" data-ex="${x.e.id}" data-why="${esc(x.why[0])}">Ata</button></div>`}).join(""):`<p class="mute">Bu seviyede atanmamış alıştırma kalmadı.</p>`;
   h+=`<h3>Bankadan seç</h3><div class="row"><select id="asPick" aria-label="Alıştırma seç">${LV.map(l=>`<optgroup label="${l}">`+EX.filter(e=>e.level===l).map(e=>`<option value="${e.id}">${esc(e.title)} · ${SKTR[e.skill]||"Yazma"} · ${e.minutes} dk${s.asg.some(a=>a.exercise_id===e.id)?" (atandı)":""}</option>`).join("")+`</optgroup>`).join("")}</select><button class="btn sm" data-act="assignPick">Ata</button></div>`;
   h+=`<h3>Atananlar</h3>`+(s.asg.length?`<table class="stack"><thead><tr><th>Alıştırma</th><th>Durum</th><th>Sonuç</th><th>Atanma</th><th></th></tr></thead><tbody>`+s.asg.map(a=>{const e=exById(a.exercise_id);return `<tr><td>${esc(e?e.title+" ("+e.level+")":a.exercise_id)}${a.reason?`<br><span class="small mute">${esc(a.reason)}</span>`:""}</td><td>${a.status==="done"?'<span class="y">Bitti</span>':"Bekliyor"}${a.due_on?`<br><span class="small">son: ${esc(fmtShort(a.due_on))}</span>`:""}</td><td>${a.status==="done"?(a.max_score?a.score+"/"+a.max_score:`<details><summary>Metni oku</summary><p style="white-space:pre-line">${esc(a.answers?.text||"")}</p></details>`):""}${a.status==="done"&&a.max_score&&e?wrongList(e,a):""}</td><td>${esc(fmtShort(a.created_at))}</td><td><button class="btn sm ghost" data-act="delAs" data-id="${a.id}">Sil</button></td></tr>`}).join("")+`</tbody></table>`:`<p class="mute">Henüz alıştırma atanmadı.</p>`);
+  const doneCh=s.asg.filter(a=>a.status==="done"&&a.max_score&&exById(a.exercise_id)&&Array.isArray(a.answers));
+  if(doneCh.length)h+=`<h3>Alıştırma sonuçları: soru soru</h3>`+doneCh.map(a=>{const e=exById(a.exercise_id);return `<details class="qrev"><summary>${esc(e.title)} (${e.level}) · ${a.score}/${a.max_score} doğru${a.completed_at?" · "+esc(fmtShort(a.completed_at)):""}</summary><label class="small" style="display:flex;gap:8px;align-items:center;margin:4px 0 10px"><input type="checkbox" class="onlyWrong"> Sadece yanlışları göster</label>${exReviewTable(e,a)}</details>`}).join("");
   h+=`</div>`;
   // lesson plan
   const lessons=LESSONS.filter(l=>l.level===pl);
@@ -557,6 +563,7 @@ function renderDetail(s,keepScroll){
   d.innerHTML=h;grow();
   if(!keepScroll)d.scrollIntoView({behavior:"smooth"});
 }
+function exReviewTable(e,a){return (e.context?`<p class="small mute">${esc(e.context)}</p>`:"")+`<table class="stack"><thead><tr><th>No</th><th>Soru</th><th>Cevabı</th><th>Doğrusu</th><th></th></tr></thead><tbody>`+e.items.map((it,i)=>{const x=a.answers[i],ok=x===it[2];return `<tr class="${ok?"ok":"bad"}"><td>${i+1}</td><td>${esc(it[0])}</td><td class="${ok?"y":"n"}">${x===null||x===undefined?"Boş":esc(it[1][x])}</td><td>${esc(it[1][it[2]])}</td><td class="${ok?"y":"n"}">${ok?"✓":"✗"}</td></tr>`}).join("")+`</tbody></table>`}
 function wrongList(e,a){const w=e.items.map((it,i)=>a.answers&&a.answers[i]!==it[2]?i+1:null).filter(Boolean);return w.length?`<br><span class="small mute">Yanlış: ${w.join(", ")}</span>`:""}
 function recommend(s){
   const pl=planLevelOf(s.sp,s.res),pi=LVI(pl),focus=new Set(s.tn?.focus||[]),weak=weakTags(s.res),taken=new Set(s.asg.map(a=>a.exercise_id)),nx=nextLesson(pl,s.logs),out=[];
@@ -569,6 +576,7 @@ function recommend(s){
   return out.sort((a,b)=>b.sc-a.sc||a.e.minutes-b.e.minutes);
 }
 $("tdetail").addEventListener("click",e=>{const b=e.target.closest("[data-pr]");if(!b)return;const s=roster.find(x=>x.id===openId);matBack="teacher";matFmt=planFmt||s?.sp?.lesson_format||"online";matMin=s?.sp?.lesson_minutes||60;openPrint(b.dataset.pr,b.dataset.k)});
+$("tdetail").addEventListener("change",e=>{if(e.target.classList.contains("onlyWrong"))e.target.closest("details").classList.toggle("onlywrong",e.target.checked)});
 $("tdetail").onclick=async ev=>{const b=ev.target.closest("[data-act]");if(!b)return;const s=roster.find(x=>x.id===openId);if(!s)return;const act=b.dataset.act;
   if(act==="fmt"){planFmt=b.dataset.f;renderDetail(s,true);return}
   if(act==="delAs"&&!b.dataset.sure){b.dataset.sure="1";b.textContent="Emin misin?";return}
