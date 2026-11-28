@@ -33,7 +33,7 @@ const LESSONS=[
  context:"First day at a new workplace: meeting a colleague in the kitchen.",
  language:"am / is / are · my, your, his, her · What's your name? Where are you from? What do you do?",
  prep:"Find 3 photos on your phone: your family, your home town, your workplace. Be ready to show them.",
- stages:{w:"Teacher introduces herself with 3 photos. Student guesses: 'Is this your sister?' Accept any answer; don't correct yet.",
+ stages:{w:"Teacher shows 3 personal photos. Student guesses: 'Is this your sister?' Accept any answer; don't correct yet.",
   i:"Short dialogue between two new colleagues (teacher reads it, then student reads one role). Questions: What is her name? Where is she from? What does she do?",
   l:"Student underlines every am/is/are and my/his/her. Ask: When do we use 'is'? Who is 'his' for? Build a small table together from the student's own examples.",
   p:"Photo questions: student asks about the teacher's photos with Is he/she…? What's his/her name? Then swap with the student's photos.",
