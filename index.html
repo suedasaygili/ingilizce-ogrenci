@@ -78,6 +78,41 @@ input[type=email],input[type=password]{width:100%;max-width:420px;min-height:48p
 .search{max-width:320px}
 .card{background:var(--card);border-radius:10px;padding:18px;margin:0 0 18px}
 
+/* v2: plans and exercises */
+select,textarea{font:16px Lexend,sans-serif;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:8px 12px}
+select{min-height:44px}
+textarea{width:100%;min-height:120px;line-height:1.5}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 18px;margin:0 0 14px}
+.grid2 label{margin:0 0 4px}.grid2 select{width:100%}
+.seg{display:inline-flex;border:2px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{min-height:40px;padding:0 16px;border:0;background:transparent;color:var(--ink);font:500 15px Lexend,sans-serif;cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.pill{display:inline-block;font-size:13px;line-height:1.3;padding:3px 10px;border-radius:999px;background:var(--pale);color:var(--ink);margin:2px 4px 2px 0}
+.pill.r{background:var(--red);color:#fff}.pill.g{background:var(--ok);color:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.chips label{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:14px;border:2px solid var(--line);border-radius:999px;padding:4px 12px;cursor:pointer;min-height:36px}
+.chips label.weak{border-style:dashed;border-color:var(--red)}
+.chips input{accent-color:var(--red)}
+.chips label:has(input:checked){background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.lesson{border:2px solid var(--line);border-radius:10px;margin:0 0 10px;padding:0 14px;background:var(--bg)}
+.lesson>summary{gap:10px;flex-wrap:wrap}
+.lesson.next{border-color:var(--red)}
+.lesson.done>summary{color:var(--mute)}
+.stage{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.stage b.m{color:var(--red);font-variant-numeric:tabular-nums}
+.rec{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.btn.sm{min-height:40px;padding:0 16px;font-size:14px}
+.meter{height:10px;background:var(--pale);border-radius:5px;overflow:hidden;margin:6px 0 4px}.meter i{display:block;height:100%;background:var(--ink)}
+.meter.over i{background:var(--red)}
+.exitem{margin:0 0 18px}.exitem p{font-weight:500;margin:0 0 8px}
+.exitem .opts{margin:0;gap:8px}.exitem .opt{min-height:44px}
+.opt.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.opt.wrong{border-color:var(--red);background:var(--pale)}.opt:disabled{cursor:default}.opt.right .b{background:var(--ok);border-color:var(--ok);color:var(--bg)}.opt.wrong .b{background:var(--red);color:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row input[type=text],.row input[type=date]{margin:0;max-width:260px}
+input[type=date]{min-height:44px;font:15px Lexend,sans-serif;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 10px}
+h3{font-size:19px;margin:22px 0 8px}
+#toast{display:none;position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:calc(100% - 32px);background:var(--red);color:#fff;padding:12px 20px;border-radius:999px;font-size:15px;z-index:9;box-shadow:0 4px 16px rgb(0 0 0/.2)}#toast.good{background:var(--ok);color:var(--bg)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -130,6 +165,17 @@ input[type=email],input[type=password]{width:100%;max-width:420px;min-height:48p
   <details id="reviewBox" class="hide"><summary>Answer review</summary><div id="review"></div></details>
 </section>
 
+<section id="exercise" class="hide">
+  <p class="sec" id="exMeta"></p>
+  <h1 id="exTitle"></h1>
+  <p class="mute" id="exNote"></p>
+  <p class="msg good" id="exScore" role="status" style="font-size:20px;font-weight:500"></p>
+  <div class="passage" id="exContext"></div>
+  <div id="exBody"></div>
+  <p class="msg" id="exMsg" role="status"></p>
+  <div class="nav"><button class="btn ghost" id="exBack">Back to my page</button><button class="btn" id="exSubmit">Check my answers</button></div>
+</section>
+
 <section id="teacher" class="hide">
   <h1>Öğrencilerim</h1>
   <p class="mute" id="tcount"></p>
@@ -140,6 +186,8 @@ input[type=email],input[type=password]{width:100%;max-width:420px;min-height:48p
 
 </div></main>
 <script src="questions.js"></script>
+<script src="lessons.js"></script>
+<script src="exercises.js"></script>
 <script>
 {
 const LV=["A1","A2","B1","B2","C1"];
@@ -157,7 +205,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const lvName=l=>l==="A0"?"Pre-A1":l;
 const fmtDate=d=>new Date(d).toLocaleDateString("tr-TR",{day:"numeric",month:"long",year:"numeric"});
-const SECTIONS=["loading","auth","home","test","result","teacher"];
+const SECTIONS=["loading","auth","home","test","result","exercise","teacher"];
 function show(id){for(const s of SECTIONS)$(s).classList.toggle("hide",s!==id);$("main").classList.toggle("wide",id==="teacher");window.scrollTo(0,0)}
 
 const cfg=window.APP_CONFIG||{};
@@ -205,16 +253,110 @@ async function loadHome(){
   const b=$("homeBody");
   if(error){b.innerHTML='<p class="msg">Could not load your data. Please refresh the page.</p>';show("home");return}
   if(last){
-    b.innerHTML=`<div class="card"><p class="mute small">Placement test · ${esc(fmtDate(last.created_at))}</p><div class="big">${esc(lvName(last.level))}</div><p>${esc(DESC[last.level]||"")}</p><button class="btn ghost" id="seeRes">See my result</button></div><div class="card"><h2>My study plan</h2><p class="mute">Your teacher is preparing your study plan. It will appear here.</p></div>`;
+    b.innerHTML=`<div class="card"><p class="mute small">Placement test · ${esc(fmtDate(last.created_at))}</p><div class="big">${esc(lvName(last.level))}</div><p>${esc(DESC[last.level]||"")}</p><button class="btn ghost" id="seeRes">See my result</button></div><div id="studyArea"></div>`;
     $("seeRes").onclick=()=>showResult(last,false);
   }else{
     const resume=saved&&saved.ans&&saved.ans.length===Q.length&&saved.ans.some(a=>a!==null);
-    b.innerHTML=`<p>Your first step is the placement test. The questions start easy and get harder. If you really don't know an answer, choose "I don't know" instead of guessing.</p><div class="facts"><div><b>30</b>grammar and vocabulary questions</div><div><b>8</b>reading questions, 2 texts</div><div><b>~30 min</b>no time limit</div></div><div class="nav"><button class="btn" id="startT">${resume?"Continue the test":"Start the test"}</button>${resume?'<button class="btn ghost" id="restartT">Start again</button>':""}</div><p class="note">Your answers are saved as you go, so you can close the page and come back later.</p>`;
+    b.innerHTML=`<p>Your first step is the placement test. The questions start easy and get harder. If you really don't know an answer, choose "I don't know" instead of guessing.</p><div class="facts"><div><b>30</b>grammar and vocabulary questions</div><div><b>8</b>reading questions, 2 texts</div><div><b>~30 min</b>no time limit</div></div><div class="nav"><button class="btn" id="startT">${resume?"Continue the test":"Start the test"}</button>${resume?'<button class="btn ghost" id="restartT">Start again</button>':""}</div><p class="note">Your answers are saved as you go, so you can close the page and come back later.</p><div id="studyArea"></div>`;
     $("startT").onclick=()=>{st=resume?saved:{ans:Array(Q.length).fill(null),i:0,t0:Date.now()};save();show("test");render()};
     if(resume)$("restartT").onclick=()=>{st={ans:Array(Q.length).fill(null),i:0,t0:Date.now()};save();show("test");render()};
   }
   show("home");
+  renderStudy(last);
 }
+
+/* ---------- shared: plans and exercises ---------- */
+const LVI=l=>LV.indexOf(l);
+const testLevel=res=>res?(res.level==="A0"?"A1":res.level):null;
+const planLevelOf=(sp,res)=>(sp&&sp.plan_level)||testLevel(res)||"A1";
+const exById=id=>EX.find(e=>e.id===id);
+const lessonById=id=>LESSONS.find(l=>l.id===id);
+const SPDEF={lesson_format:"online",lesson_minutes:60,lessons_per_week:1,study_minutes_week:60,plan_level:null};
+const FMT={in_person:"In person, 1:1",online:"Online, 1:1"};
+const FMTTR={in_person:"Birebir yüz yüze",online:"Birebir online"};
+const SKN={G:"Grammar",V:"Vocabulary",R:"Reading",W:"Writing"};
+const fmtShort=d=>new Date(d).toLocaleDateString("tr-TR",{day:"numeric",month:"short"});
+const fmtEn=d=>new Date(d).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+function weakTags(res){const w={};if(!res||!Array.isArray(res.answers))return w;const li=LVI(testLevel(res));
+  Q.forEach((q,k)=>{if(res.answers[k]!==q[4]&&LVI(q[0])<=li+1){const t=QTAG[k];w[t]=(w[t]||0)+1}});return w}
+const nextLesson=(lv,logs)=>LESSONS.filter(l=>l.level===lv).find(l=>!logs.some(g=>g.lesson_id===l.id))||null;
+const pendingMin=asg=>asg.filter(a=>a.status==="assigned").reduce((n,a)=>n+(exById(a.exercise_id)?.minutes||0),0);
+const scaleMin=(m,total)=>Math.max(2,Math.round(m*total/60));
+function spForm(sp,tr){const v={...SPDEF,...(sp||{})};const o=(arr,cur,lab)=>arr.map(x=>`<option value="${x}"${String(x)===String(cur)?" selected":""}>${lab(x)}</option>`).join("");
+  return `<div class="grid2">
+  <div><label for="spF">${tr?"Ders şekli":"Lesson type"}</label><select id="spF">${o(["in_person","online"],v.lesson_format,x=>tr?FMTTR[x]:FMT[x])}</select></div>
+  <div><label for="spN">${tr?"Haftada kaç ders":"Lessons per week"}</label><select id="spN">${o([1,2,3,4,5],v.lessons_per_week,x=>x+(tr?" ders":x>1?" lessons":" lesson"))}</select></div>
+  <div><label for="spM">${tr?"Ders süresi":"Lesson length"}</label><select id="spM">${o([45,60,90],v.lesson_minutes,x=>x+(tr?" dk":" minutes"))}</select></div>
+  <div><label for="spS">${tr?"Haftalık ödev süresi":"Time for homework each week"}</label><select id="spS">${o([0,15,30,45,60,90,120,180,240],v.study_minutes_week,x=>x===0?(tr?"Yok":"No time"):x<60?x+(tr?" dk":" minutes"):(x/60)+(tr?" saat":x===60?" hour":" hours"))}</select></div>
+  </div>`}
+const readSp=()=>({lesson_format:$("spF").value,lessons_per_week:+$("spN").value,lesson_minutes:+$("spM").value,study_minutes_week:+$("spS").value});
+
+/* ---------- student: lessons and exercises ---------- */
+let myAsg=[];
+async function renderStudy(last){
+  const box=$("studyArea");if(!box)return;
+  const [sp,as,lg]=await Promise.all([sb.from("study_profiles").select("*").eq("student_id",me.id).maybeSingle(),sb.from("assignments").select("*").eq("student_id",me.id).order("created_at",{ascending:false}),sb.from("lesson_log").select("*").eq("student_id",me.id).order("held_on",{ascending:false})]);
+  if(sp.error||as.error||lg.error){box.innerHTML='<p class="msg">Could not load your lessons. Please refresh the page.</p>';return}
+  myAsg=as.data;const logs=lg.data,s=sp.data,v={...SPDEF,...(s||{})};
+  const todo=myAsg.filter(a=>a.status==="assigned"&&exById(a.exercise_id)),done=myAsg.filter(a=>a.status==="done"&&exById(a.exercise_id));
+  let h="";
+  // exercises
+  h+=`<div class="card"><h2>My exercises</h2>`;
+  if(!todo.length&&!done.length)h+=`<p class="mute">No exercises yet. Your teacher will add them here.</p>`;
+  if(todo.length){const pm=pendingMin(myAsg);h+=`<p class="mute small">About ${pm} minutes to do${v.study_minutes_week?` · you planned ${v.study_minutes_week} minutes a week`:""}</p>`+todo.map(a=>{const e=exById(a.exercise_id);return `<div class="rec"><div><b>${esc(e.title)}</b><br><span class="pill">${e.level} · ${SKN[e.skill]}</span><span class="pill">~${e.minutes} min</span>${a.due_on?`<span class="pill r">by ${esc(fmtEn(a.due_on))}</span>`:""}${a.note?`<br><span class="small">${esc(a.note)}</span>`:""}</div><button class="btn sm" data-ex="${a.id}">Start</button></div>`}).join("")}
+  if(done.length)h+=`<details><summary>Finished (${done.length})</summary>`+done.map(a=>{const e=exById(a.exercise_id);return `<div class="rec"><div>${esc(e.title)} <span class="pill g">${a.max_score?a.score+"/"+a.max_score:"sent"}</span></div><button class="btn sm ghost" data-ex="${a.id}">Review</button></div>`}).join("")+`</details>`;
+  h+=`</div>`;
+  // lessons
+  const pl=planLevelOf(s,last),nx=nextLesson(pl,logs);
+  h+=`<div class="card"><h2>My lessons</h2><p class="mute small">Level ${pl} · ${FMT[v.lesson_format]} · ${v.lesson_minutes} minutes, ${v.lessons_per_week}× a week</p>`;
+  if(nx)h+=`<p class="sec">Next lesson</p><p><b>${esc(nx.title)}</b><br>${esc(nx.cando)}</p><p class="small"><b>Before the lesson:</b> ${esc(nx.prep)}</p>`;
+  else h+=`<p>You have finished all the ${pl} lessons. Great work! Your teacher will plan the next step with you.</p>`;
+  if(logs.length)h+=`<details><summary>Past lessons (${logs.length})</summary>`+logs.map(g=>{const l=lessonById(g.lesson_id);return `<p><b>${esc(fmtEn(g.held_on))} · ${esc(l?l.title:g.lesson_id)}</b>${g.summary?`<br><span class="small">${esc(g.summary)}</span>`:""}</p>`}).join("")+`</details>`;
+  h+=`</div>`;
+  // time
+  h+=`<div class="card"><h2>My study time</h2><p class="mute small">${s?"Your teacher uses this to plan your lessons and homework.":"Please tell your teacher how much time you have. Your plan will fit your week."}</p>${spForm(s,false)}<button class="btn" id="spSave">Save</button><p class="msg" id="spMsg" role="status"></p></div>`;
+  box.innerHTML=h;
+  $("spSave").onclick=async()=>{const m=$("spMsg");m.className="msg";$("spSave").disabled=true;
+    const {error}=await sb.from("study_profiles").upsert({student_id:me.id,...readSp()},{onConflict:"student_id"});
+    $("spSave").disabled=false;if(error){m.textContent="Could not save: "+error.message;return}m.className="msg good";m.textContent="Saved. Thank you!"};
+  box.onclick=e=>{const b=e.target.closest("[data-ex]");if(!b)return;const a=myAsg.find(x=>String(x.id)===b.dataset.ex);if(a)openExercise(a)};
+}
+
+/* ---------- exercise player ---------- */
+let exCur=null;
+function openExercise(a){
+  const e=exById(a.exercise_id);exCur={a,e,ans:Array.isArray(a.answers)?a.answers.slice():(e.items?Array(e.items.length).fill(null):null),text:a.answers&&a.answers.text||""};
+  $("exMeta").textContent=`${e.level} · ${SKN[e.skill]} · about ${e.minutes} minutes`;
+  $("exTitle").textContent=e.title;$("exNote").textContent=a.note?"Note from your teacher: "+a.note:"";
+  $("exContext").classList.toggle("hide",!e.context);$("exContext").textContent=e.context||"";$("exContext").style.whiteSpace="pre-line";
+  $("exMsg").textContent="";drawExercise();show("exercise");
+}
+function drawExercise(){
+  const {a,e,ans}=exCur,done=a.status==="done";
+  if(e.type==="write"){
+    $("exBody").innerHTML=`<p class="q" style="font-size:20px">${esc(e.prompt)}</p><textarea id="exText" ${done?"readonly":""} aria-label="Your text">${esc(exCur.text)}</textarea><p class="note" id="exWc"></p>`;
+    const wc=()=>{const n=($("exText").value.trim().match(/\S+/g)||[]).length;$("exWc").textContent=n+" words"+(e.minWords?" · aim for at least "+e.minWords:"")};
+    $("exText").oninput=()=>{exCur.text=$("exText").value;wc()};wc();
+    $("exSubmit").textContent="Send to my teacher";
+  }else{
+    $("exBody").innerHTML=e.items.map((it,i)=>`<div class="exitem"><p>${i+1}. ${esc(it[0])}</p><div class="opts">`+it[1].map((o,k)=>{let c="opt";if(done){if(k===it[2])c+=" right";else if(ans[i]===k)c+=" wrong"}else if(ans[i]===k)c+=" sel";return `<button class="${c}" data-i="${i}" data-k="${k}" ${done?"disabled":""}><span class="b">${done&&k===it[2]?"✓":done&&ans[i]===k?"✗":L[k]}</span><span>${esc(o)}</span></button>`}).join("")+`</div></div>`).join("");
+    $("exSubmit").textContent="Check my answers";
+  }
+  $("exSubmit").classList.toggle("hide",done);
+  $("exScore").textContent=done?(a.max_score?`You got ${a.score} out of ${a.max_score}. Green shows the right answer.`:"Sent to your teacher. Your teacher will read it before your next lesson."):"";
+  if(done)$("exMsg").textContent="";
+}
+$("exBody").onclick=e=>{const b=e.target.closest(".opt");if(!b||exCur.a.status==="done")return;exCur.ans[+b.dataset.i]=+b.dataset.k;drawExercise()};
+$("exBack").onclick=()=>loadHome();
+$("exSubmit").onclick=async()=>{const {a,e}=exCur,m=$("exMsg");m.className="msg";let row;
+  if(e.type==="write"){const n=(exCur.text.trim().match(/\S+/g)||[]).length;if(n<5){m.textContent="Please write your text first.";return}
+    row={status:"done",answers:{text:exCur.text},score:null,max_score:null,completed_at:new Date().toISOString()}}
+  else{const empty=exCur.ans.filter(x=>x===null).length;if(empty&&$("exSubmit").dataset.warn!=="1"){m.textContent=`${empty} question${empty>1?"s are":" is"} empty. Press again to check anyway.`;$("exSubmit").dataset.warn="1";return}
+    const sc=e.items.reduce((n,it,i)=>n+(exCur.ans[i]===it[2]?1:0),0);row={status:"done",answers:exCur.ans,score:sc,max_score:e.items.length,completed_at:new Date().toISOString()}}
+  $("exSubmit").dataset.warn="";$("exSubmit").disabled=true;
+  const {error}=await sb.from("assignments").update(row).eq("id",a.id);$("exSubmit").disabled=false;
+  if(error){m.textContent="Could not save. Check your connection and try again.";return}
+  Object.assign(a,row);drawExercise();window.scrollTo(0,0)};
 
 /* ---------- test ---------- */
 const save=()=>{try{localStorage.setItem(KEY(),JSON.stringify(st))}catch(e){}};
@@ -271,31 +413,106 @@ function showResult(r){
 }
 
 /* ---------- teacher ---------- */
-let roster=[];
+let roster=[],openId=null,planFmt=null;
+async function fetchAll(){
+  const q=t=>sb.from(t).select("*");
+  const [p,r,sp,tn,as,lg]=await Promise.all([sb.from("profiles").select("*").eq("role","student").order("created_at",{ascending:false}),q("placement_results").order("created_at",{ascending:false}),q("study_profiles"),q("teacher_notes"),q("assignments").order("created_at",{ascending:false}),q("lesson_log").order("held_on",{ascending:false})]);
+  const err=[p,r,sp,tn,as,lg].find(x=>x.error);if(err)throw err.error;
+  roster=p.data.map(s=>{const all=r.data.filter(x=>x.user_id===s.id);return {...s,res:all[0]||null,n:all.length,all,
+    sp:sp.data.find(x=>x.student_id===s.id)||null,tn:tn.data.find(x=>x.student_id===s.id)||null,
+    asg:as.data.filter(x=>x.student_id===s.id),logs:lg.data.filter(x=>x.student_id===s.id)}});
+}
 async function loadTeacher(){
   show("teacher");$("tcount").textContent="Yükleniyor…";$("tdetail").innerHTML="";
-  const [p,r]=await Promise.all([sb.from("profiles").select("*").eq("role","student").order("created_at",{ascending:false}),sb.from("placement_results").select("*").order("created_at",{ascending:false})]);
-  if(p.error||r.error){$("tcount").textContent="Veriler yüklenemedi: "+(p.error||r.error).message;return}
-  const latest={},count={};for(const x of r.data){count[x.user_id]=(count[x.user_id]||0)+1;if(!latest[x.user_id])latest[x.user_id]=x}
-  roster=p.data.map(s=>({...s,res:latest[s.id]||null,n:count[s.id]||0,all:r.data.filter(x=>x.user_id===s.id)}));
+  try{await fetchAll()}catch(e){$("tcount").textContent="Veriler yüklenemedi: "+e.message;return}
   drawRoster();
 }
+async function refresh(){try{await fetchAll()}catch(e){alertMsg("Yenilenemedi: "+e.message);return}drawRoster();const s=roster.find(x=>x.id===openId);if(s)renderDetail(s,true)}
+function alertMsg(t,good){let m=$("toast");if(!m){m=document.createElement("div");m.id="toast";m.setAttribute("role","status");document.body.append(m)}m.textContent=t;m.className=good?"good":"";m.style.display=t?"block":"none";clearTimeout(m._t);m._t=setTimeout(()=>m.style.display="none",good?2500:7000)}
 function drawRoster(){
   const q=$("tsearch").value.trim().toLocaleLowerCase("tr");
   const list=roster.filter(s=>!q||(s.full_name||"").toLocaleLowerCase("tr").includes(q)||(s.email||"").toLowerCase().includes(q));
   const done=roster.filter(s=>s.res).length;
   $("tcount").textContent=roster.length?`${roster.length} öğrenci kayıtlı · ${done} tanesi sınavı tamamladı`:"Henüz kayıtlı öğrenci yok. Öğrencilere bu sayfanın linkini gönder, kayıt olunca burada görünecekler.";
   if(!roster.length){$("treg").innerHTML="";return}
-  $("treg").innerHTML=`<thead><tr><th>Ad soyad</th><th>E-posta</th><th>Seviye</th><th>Doğru</th><th>Sınav tarihi</th><th>Kayıt</th></tr></thead><tbody>`+list.map(s=>`<tr class="click" data-id="${esc(s.id)}" tabindex="0"><td>${esc(s.full_name||"(isimsiz)")}</td><td>${esc(s.email)}</td><td class="lv">${s.res?esc(lvName(s.res.level)):"Sınav bekleniyor"}</td><td>${s.res?s.res.total+"/"+Q.length:""}</td><td>${s.res?esc(fmtDate(s.res.created_at)):""}</td><td>${esc(fmtDate(s.created_at))}</td></tr>`).join("")+`</tbody>`;
+  $("treg").innerHTML=`<thead><tr><th>Ad soyad</th><th>Seviye</th><th>Plan</th><th>Ders</th><th>Ödev</th><th>Sınav tarihi</th></tr></thead><tbody>`+list.map(s=>{const pend=s.asg.filter(a=>a.status==="assigned").length,dn=s.asg.filter(a=>a.status==="done").length;
+    return `<tr class="click" data-id="${esc(s.id)}" tabindex="0"><td>${esc(s.full_name||"(isimsiz)")}<br><span class="small mute">${esc(s.email)}</span></td><td class="lv">${s.res?esc(lvName(s.res.level)):"Sınav bekleniyor"}</td><td>${esc(planLevelOf(s.sp,s.res))}</td><td>${s.sp?esc(FMTTR[s.sp.lesson_format]):'<span class="mute">Bilgi yok</span>'}</td><td>${pend||dn?`${pend} bekliyor · ${dn} bitti`:""}</td><td>${s.res?esc(fmtDate(s.res.created_at)):""}</td></tr>`}).join("")+`</tbody>`;
 }
 $("tsearch").oninput=drawRoster;
-const openRow=e=>{const tr=e.target.closest("tr.click");if(!tr)return;const s=roster.find(x=>x.id===tr.dataset.id);if(!s)return;
-  const d=$("tdetail");
-  if(!s.res){d.innerHTML=`<div class="card"><h2>${esc(s.full_name)}</h2><p class="mute">Bu öğrenci henüz sınava girmedi.</p></div>`;d.scrollIntoView({behavior:"smooth"});return}
-  const r=s.res;
-  d.innerHTML=`<div class="card"><h2>${esc(s.full_name)}</h2><p class="mute">${esc(fmtDate(r.created_at))}${r.minutes?" · "+r.minutes+" dk":""}${s.n>1?" · "+s.n+" deneme (en sonuncusu gösteriliyor)":""}</p><div class="big">${esc(lvName(r.level))}</div><div class="ladder">${ladder(r.by_level)}</div><div class="facts"><div><b>${r.total}/${Q.length}</b>toplam doğru</div>`+Object.keys(SKTR).map(k=>`<div><b>${r.by_skill[k].c}/${r.by_skill[k].t}</b>${SKTR[k]}</div>`).join("")+`</div><details><summary>Soru soru cevapları</summary>${reviewTable(r.answers,true)}</details></div>`;
-  grow();d.scrollIntoView({behavior:"smooth"})};
+const openRow=e=>{const tr=e.target.closest("tr.click");if(!tr)return;const s=roster.find(x=>x.id===tr.dataset.id);if(!s)return;openId=s.id;planFmt=null;renderDetail(s,false)};
 $("treg").onclick=openRow;$("treg").onkeydown=e=>{if(e.key==="Enter")openRow(e)};
+
+function renderDetail(s,keepScroll){
+  const d=$("tdetail"),r=s.res,v={...SPDEF,...(s.sp||{})},pl=planLevelOf(s.sp,r),fmt=planFmt||v.lesson_format;
+  const weak=weakTags(r),focus=new Set(s.tn?.focus||[]),nx=nextLesson(pl,s.logs);
+  let h=`<div class="card"><h2>${esc(s.full_name||"(isimsiz)")}</h2>`;
+  if(r){h+=`<p class="mute">${esc(fmtDate(r.created_at))}${r.minutes?" · "+r.minutes+" dk":""}${s.n>1?" · "+s.n+" deneme (en sonuncusu gösteriliyor)":""}</p><div class="big">${esc(lvName(r.level))}</div><div class="ladder">${ladder(r.by_level)}</div><div class="facts"><div><b>${r.total}/${Q.length}</b>toplam doğru</div>`+Object.keys(SKTR).map(k=>`<div><b>${r.by_skill[k].c}/${r.by_skill[k].t}</b>${SKTR[k]}</div>`).join("")+`</div><details><summary>Soru soru cevapları</summary>${reviewTable(r.answers,true)}</details>`}
+  else h+=`<p class="mute">Bu öğrenci henüz sınava girmedi. Plan seviyesini aşağıdan elle seçebilirsin.</p>`;
+  h+=`</div>`;
+  // settings
+  h+=`<div class="card"><h2>Ders ayarları</h2><p class="mute small">${s.sp?"Öğrenci de süre bilgilerini kendi sayfasından değiştirebilir. Plan seviyesini sadece sen değiştirebilirsin.":"Öğrenci henüz süre bilgisi girmedi. Varsayılanlar gösteriliyor; sen de doldurabilirsin."}</p>${spForm(s.sp,true)}
+  <div class="grid2"><div><label for="spL">Plan seviyesi</label><select id="spL"><option value="">Sınava göre (${esc(testLevel(r)||"A1")})</option>${LV.map(l=>`<option${s.sp?.plan_level===l?" selected":""}>${l}</option>`).join("")}</select></div></div>
+  <button class="btn" data-act="saveSp">Kaydet</button></div>`;
+  // notes and focus
+  h+=`<div class="card"><h2>Notlarım ve odak alanları</h2><p class="mute small">Sadece sen görürsün. Önerilen alıştırmalar ve ders planı bu seçimlere göre sıralanır.</p>
+  <label for="tnNotes">Notlar</label><textarea id="tnNotes" placeholder="Örn. Konuşurken çok çeviri yapıyor; iş toplantılarına hazırlanıyor; akşam 8'den sonra müsait.">${esc(s.tn?.notes||"")}</textarea>
+  <p class="small" style="margin:14px 0 0">Odak alanları <span class="mute">· kesik çizgili olanlar sınavda yanlış yaptığı konular</span></p>
+  <div class="chips">${Object.entries(FOCUS).map(([k,lab])=>`<label class="${weak[k]?"weak":""}" title="${weak[k]?"Sınavda "+weak[k]+" yanlış":""}"><input type="checkbox" value="${k}"${focus.has(k)?" checked":""}>${esc(lab)}${weak[k]?` (${weak[k]})`:""}</label>`).join("")}</div>
+  <button class="btn" data-act="saveTn">Kaydet</button></div>`;
+  // exercises
+  const recs=recommend(s).slice(0,6),pm=pendingMin(s.asg),bud=v.study_minutes_week;
+  h+=`<div class="card"><h2>Alıştırmalar</h2><p class="small">Bekleyen ödev: <b>${pm} dk</b> · öğrencinin haftalık ödev süresi: <b>${bud} dk</b></p><div class="meter${pm>bud?" over":""}"><i style="width:${bud?Math.min(100,Math.round(100*pm/bud)):pm?100:0}%"></i></div>${pm>bud?'<p class="small n">Haftalık süreyi aşıyor. Yeni atamadan önce bekleyenlerin bitmesini bekleyebilirsin.</p>':""}
+  <div class="grid2" style="margin-top:14px"><div><label for="asNote">Öğrenciye not (isteğe bağlı, İngilizce)</label><input type="text" id="asNote" placeholder="e.g. Focus on the -s ending." style="margin:0"></div><div><label for="asDue">Son tarih (isteğe bağlı)</label><input type="date" id="asDue"></div></div>
+  <h3>Önerilenler</h3><p class="mute small">Senin odak alanların, sınavdaki yanlışlar, sıradaki ders ve öğrencinin süresi birlikte değerlendirildi.</p>`;
+  h+=recs.length?recs.map(x=>{const fits=pm+x.e.minutes<=bud;return `<div class="rec"><div><b>${esc(x.e.title)}</b> <span class="pill">${x.e.level} · ${SKTR[x.e.skill]||"Yazma"}</span><span class="pill${fits?"":" r"}">${x.e.minutes} dk</span><br>${x.why.map(w=>`<span class="small mute">${esc(w)}</span>`).join("<br>")}</div><button class="btn sm" data-act="assign" data-ex="${x.e.id}" data-why="${esc(x.why[0])}">Ata</button></div>`}).join(""):`<p class="mute">Bu seviyede atanmamış alıştırma kalmadı.</p>`;
+  h+=`<h3>Bankadan seç</h3><div class="row"><select id="asPick" aria-label="Alıştırma seç">${LV.map(l=>`<optgroup label="${l}">`+EX.filter(e=>e.level===l).map(e=>`<option value="${e.id}">${esc(e.title)} · ${SKTR[e.skill]||"Yazma"} · ${e.minutes} dk${s.asg.some(a=>a.exercise_id===e.id)?" (atandı)":""}</option>`).join("")+`</optgroup>`).join("")}</select><button class="btn sm" data-act="assignPick">Ata</button></div>`;
+  h+=`<h3>Atananlar</h3>`+(s.asg.length?`<table class="stack"><thead><tr><th>Alıştırma</th><th>Durum</th><th>Sonuç</th><th>Atanma</th><th></th></tr></thead><tbody>`+s.asg.map(a=>{const e=exById(a.exercise_id);return `<tr><td>${esc(e?e.title+" ("+e.level+")":a.exercise_id)}${a.reason?`<br><span class="small mute">${esc(a.reason)}</span>`:""}</td><td>${a.status==="done"?'<span class="y">Bitti</span>':"Bekliyor"}${a.due_on?`<br><span class="small">son: ${esc(fmtShort(a.due_on))}</span>`:""}</td><td>${a.status==="done"?(a.max_score?a.score+"/"+a.max_score:`<details><summary>Metni oku</summary><p style="white-space:pre-line">${esc(a.answers?.text||"")}</p></details>`):""}${a.status==="done"&&a.max_score&&e?wrongList(e,a):""}</td><td>${esc(fmtShort(a.created_at))}</td><td><button class="btn sm ghost" data-act="delAs" data-id="${a.id}">Sil</button></td></tr>`}).join("")+`</tbody></table>`:`<p class="mute">Henüz alıştırma atanmadı.</p>`);
+  h+=`</div>`;
+  // lesson plan
+  const lessons=LESSONS.filter(l=>l.level===pl);
+  h+=`<div class="card"><h2>Ders planı · ${pl}</h2><div class="row" style="margin-bottom:10px"><div class="seg" role="group" aria-label="Ders şekli">${["in_person","online"].map(f=>`<button data-act="fmt" data-f="${f}" class="${f===fmt?"on":""}">${FMTTR[f]}</button>`).join("")}</div><span class="small mute">${v.lesson_minutes} dk'lık derse göre süreler</span></div>`;
+  if(focus.size||s.tn?.notes)h+=`<p class="small"><b>Bu öğrenci için:</b> ${[...focus].map(k=>`<span class="pill r">${esc(FOCUS[k])}</span>`).join("")}${s.tn?.notes?`<br><span class="mute">${esc(s.tn.notes)}</span>`:""}</p>`;
+  h+=`<details><summary>${FMTTR[fmt]} ders için genel kurallar</summary><ul>${FORMAT_RULES[fmt].map(x=>`<li>${esc(x)}</li>`).join("")}</ul></details>`;
+  h+=lessons.map(l=>{const lg=s.logs.filter(g=>g.lesson_id===l.id),isNext=nx&&nx.id===l.id,match=l.focus.filter(t=>focus.has(t)||weak[t]);
+    return `<details class="lesson${isNext?" next":""}${lg.length?" done":""}"${isNext?" open":""}><summary><b>${esc(l.title)}</b>${isNext?'<span class="pill r">Sıradaki</span>':""}${lg.length?`<span class="pill g">İşlendi ${esc(fmtShort(lg[0].held_on))}</span>`:""}${match.length?`<span class="pill">Odak/zayıf: ${match.map(t=>esc(FOCUS[t])).join(", ")}</span>`:""}</summary>
+    <p><b>Goal:</b> ${esc(l.cando)}</p><p class="small"><b>Context:</b> ${esc(l.context)}<br><b>Language:</b> ${esc(l.language)}<br><b>Before the lesson (student):</b> ${esc(l.prep)}</p>
+    <p class="small"><b>${fmt==="online"?"Online setup":"In-person setup"}:</b> ${esc(fmt==="online"?l.online:l.inPerson)}</p>
+    ${STAGES.map(st=>`<div class="stage"><b class="m">${scaleMin(st.min,v.lesson_minutes)} dk</b><div><b>${esc(st.name)}</b><br><span class="small">${esc(l.stages[st.k])}</span></div></div>`).join("")}
+    <p class="small" style="margin-top:10px"><b>Ödev:</b> ${l.hw.map(id=>{const e=exById(id),has=s.asg.some(a=>a.exercise_id===id);return `${esc(e.title)} (${e.minutes} dk) ${has?'<span class="pill g">atandı</span>':`<button class="btn sm ghost" data-act="assign" data-ex="${id}" data-why="Ders ödevi: ${esc(l.title)}">Ata</button>`}`}).join(" · ")}</p>
+    ${lg.map(g=>`<p class="small"><b>${esc(fmtDate(g.held_on))} · ${esc(FMTTR[g.lesson_format])}</b>${g.summary?" · "+esc(g.summary):""} <button class="btn sm ghost" data-act="delLog" data-id="${g.id}">Sil</button></p>`).join("")}
+    <div class="row" style="margin:10px 0 14px"><input type="date" data-d="${l.id}" value="${new Date().toISOString().slice(0,10)}" aria-label="Ders tarihi"><input type="text" data-s="${l.id}" placeholder="Öğrencinin göreceği kısa özet (İngilizce)" aria-label="Özet"><button class="btn sm" data-act="logLesson" data-l="${l.id}">Dersi işledim</button></div>
+    </details>`}).join("");
+  h+=`<p class="note">Seviyeyi değiştirince bu seviyenin dersleri görünür. Her seviyede şimdilik 4 ders var.</p></div>`;
+  d.innerHTML=h;grow();
+  if(!keepScroll)d.scrollIntoView({behavior:"smooth"});
+}
+function wrongList(e,a){const w=e.items.map((it,i)=>a.answers&&a.answers[i]!==it[2]?i+1:null).filter(Boolean);return w.length?`<br><span class="small mute">Yanlış: ${w.join(", ")}</span>`:""}
+function recommend(s){
+  const pl=planLevelOf(s.sp,s.res),pi=LVI(pl),focus=new Set(s.tn?.focus||[]),weak=weakTags(s.res),taken=new Set(s.asg.map(a=>a.exercise_id)),nx=nextLesson(pl,s.logs),out=[];
+  for(const e of EX){if(taken.has(e.id))continue;const d=LVI(e.level)-pi;let sc=0;const why=[];
+    const f=e.tags.filter(t=>focus.has(t));if(f.length){sc+=6*f.length;why.push("Senin odak alanın: "+f.map(t=>FOCUS[t]).join(", "))}
+    const wk=e.tags.filter(t=>weak[t]);if(wk.length){const n=wk.reduce((x,t)=>x+weak[t],0);sc+=3*n;why.push("Sınavda "+n+" yanlış: "+wk.map(t=>FOCUS[t]).join(", "))}
+    if(nx&&nx.hw.includes(e.id)){sc+=3;why.push("Sıradaki dersin ödevi: "+nx.title)}
+    if(d===0)sc+=2;else if(d===-1){sc+=1;why.push("Pekiştirme (bir alt seviye)")}else if(d===1&&(f.length||wk.length))why.push("Bir üst seviye");else continue;
+    if(!why.length)why.push("Plan seviyesine uygun");out.push({e,sc,why})}
+  return out.sort((a,b)=>b.sc-a.sc||a.e.minutes-b.e.minutes);
+}
+$("tdetail").onclick=async ev=>{const b=ev.target.closest("[data-act]");if(!b)return;const s=roster.find(x=>x.id===openId);if(!s)return;const act=b.dataset.act;
+  if(act==="fmt"){planFmt=b.dataset.f;renderDetail(s,true);return}
+  if(act==="delAs"&&!b.dataset.sure){b.dataset.sure="1";b.textContent="Emin misin?";return}
+  if(act==="delLog"&&!b.dataset.sure){b.dataset.sure="1";b.textContent="Emin misin?";return}
+  b.disabled=true;let res;
+  if(act==="saveSp")res=await sb.from("study_profiles").upsert({student_id:s.id,...readSp(),plan_level:$("spL").value||null},{onConflict:"student_id"});
+  else if(act==="saveTn")res=await sb.from("teacher_notes").upsert({student_id:s.id,notes:$("tnNotes").value,focus:[...document.querySelectorAll("#tdetail .chips input:checked")].map(i=>i.value),updated_at:new Date().toISOString()},{onConflict:"student_id"});
+  else if(act==="assign"||act==="assignPick"){const id=act==="assign"?b.dataset.ex:$("asPick").value;
+    res=await sb.from("assignments").insert({student_id:s.id,exercise_id:id,note:$("asNote").value.trim(),reason:act==="assign"?b.dataset.why||"":"Elle seçildi",due_on:$("asDue").value||null})}
+  else if(act==="delAs")res=await sb.from("assignments").delete().eq("id",b.dataset.id);
+  else if(act==="logLesson"){const l=b.dataset.l;res=await sb.from("lesson_log").insert({student_id:s.id,lesson_id:l,lesson_format:planFmt||s.sp?.lesson_format||"online",held_on:document.querySelector(`#tdetail [data-d="${l}"]`).value||undefined,summary:document.querySelector(`#tdetail [data-s="${l}"]`).value.trim()})}
+  else if(act==="delLog")res=await sb.from("lesson_log").delete().eq("id",b.dataset.id);
+  b.disabled=false;
+  if(res&&res.error){alertMsg("Kaydedilemedi: "+res.error.message);return}
+  await refresh();alertMsg(act.startsWith("del")?"Silindi.":act.startsWith("assign")?"Atandı. Öğrenci kendi sayfasında görecek.":"Kaydedildi.",true)
+};
 }
 </script>
 </body>
